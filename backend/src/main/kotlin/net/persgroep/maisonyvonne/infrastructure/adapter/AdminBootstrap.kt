@@ -4,6 +4,7 @@ import net.persgroep.maisonyvonne.application.command.CreateAccountCommand
 import net.persgroep.maisonyvonne.application.domain.UserRole
 import net.persgroep.maisonyvonne.application.repository.AccountRepository
 import net.persgroep.maisonyvonne.application.service.AccountService
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
@@ -26,8 +27,18 @@ class AdminBootstrap(
 ) : ApplicationRunner {
 
     override fun run(args: ApplicationArguments) {
-        accounts.findByEmail(email) ?: accountService.create(
+        if (accounts.findByEmail(email) != null) {
+            logger.info("Initial admin bootstrap skipped: an account already exists for ADMIN_EMAIL")
+            return
+        }
+
+        accountService.create(
             CreateAccountCommand(email = email, displayName = name, role = UserRole.ADMIN, password = password, link = null),
         )
+        logger.info("Initial admin account created from ADMIN_EMAIL and ADMIN_PASSWORD")
+    }
+
+    private companion object {
+        val logger = LoggerFactory.getLogger(AdminBootstrap::class.java)
     }
 }

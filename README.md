@@ -34,6 +34,10 @@ Inspect the data with Compass on `mongodb://localhost:27017` → database `maiso
 Production expects `SPRING_MONGODB_URI` and `SPRING_MONGODB_DATABASE` and, behind HTTPS,
 `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`.
 
+On Render, `ADMIN_EMAIL` and `ADMIN_PASSWORD` create the initial admin only if that email
+does not already exist in MongoDB. Changing those environment variables does not reset an
+existing account's password; use the in-app password change or admin reset instead.
+
 ## Test
 
     ./gradlew test           # PilotFlowTest runs against MongoDB via Testcontainers (needs Docker)
