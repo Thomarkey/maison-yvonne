@@ -8,12 +8,12 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpStatus
-import net.persgroep.maisonyvonne.application.domain.AccountDocument
-import net.persgroep.maisonyvonne.application.domain.FamilyLink
-import net.persgroep.maisonyvonne.application.domain.SeniorDocument
-import net.persgroep.maisonyvonne.application.domain.Account
-import net.persgroep.maisonyvonne.application.domain.Senior
-import net.persgroep.maisonyvonne.application.domain.UserRole
+import net.persgroep.maisonyvonne.application.domain.account.FamilyLink
+import net.persgroep.maisonyvonne.application.domain.account.Account
+import net.persgroep.maisonyvonne.application.domain.senior.Senior
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
+import net.persgroep.maisonyvonne.infrastructure.adapter.out.mongo.AccountDocument
+import net.persgroep.maisonyvonne.infrastructure.adapter.out.mongo.SeniorDocument
 import org.springframework.http.MediaType
 import org.springframework.data.mongodb.core.MongoTemplate
 import jakarta.servlet.http.Cookie
@@ -265,7 +265,7 @@ class PilotFlowTest(
             .extractingPath("$[0].picture")
             .isEqualTo(picture)
 
-        // the seniors overview shows who did the visit, also to other admins
+        // the seniors overview shows the creator's display name to other admins
         assertThat(mockMvc.get().uri("/api/admin/visits").cookie(louisSession))
             .hasStatusOk()
             .bodyJson()

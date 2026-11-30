@@ -1,6 +1,6 @@
 package net.persgroep.maisonyvonne.infrastructure.exception
 
-import net.persgroep.maisonyvonne.application.domain.NotYourVisitException
+import net.persgroep.maisonyvonne.application.domain.visit.NotYourVisitException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.web.bind.annotation.ExceptionHandler

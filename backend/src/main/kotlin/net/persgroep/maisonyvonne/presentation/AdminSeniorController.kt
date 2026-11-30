@@ -1,8 +1,8 @@
 package net.persgroep.maisonyvonne.presentation
 
 import net.persgroep.maisonyvonne.application.service.SeniorService
-import net.persgroep.maisonyvonne.presentation.api.SeniorDTO
-import net.persgroep.maisonyvonne.presentation.api.SeniorRequest
+import net.persgroep.maisonyvonne.presentation.api.senior.SeniorDTO
+import net.persgroep.maisonyvonne.presentation.api.senior.SeniorRequest
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping

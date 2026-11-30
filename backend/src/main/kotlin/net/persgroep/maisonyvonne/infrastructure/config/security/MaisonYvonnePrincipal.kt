@@ -1,7 +1,7 @@
 package net.persgroep.maisonyvonne.infrastructure.config.security
 
-import net.persgroep.maisonyvonne.application.domain.Account
-import net.persgroep.maisonyvonne.application.domain.UserRole
+import net.persgroep.maisonyvonne.application.domain.account.Account
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
 import org.springframework.security.core.CredentialsContainer
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.userdetails.UserDetails
@@ -30,4 +30,5 @@ class MaisonYvonnePrincipal(account: Account) : UserDetails, CredentialsContaine
     override fun eraseCredentials() {
         passwordHash = null
     }
+
 }

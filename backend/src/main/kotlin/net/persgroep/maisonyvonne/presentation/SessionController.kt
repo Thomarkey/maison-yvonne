@@ -1,9 +1,9 @@
 package net.persgroep.maisonyvonne.presentation
 
-import net.persgroep.maisonyvonne.application.domain.UserRole
 import net.persgroep.maisonyvonne.application.service.AccountService
 import net.persgroep.maisonyvonne.infrastructure.config.security.MaisonYvonnePrincipal
-import net.persgroep.maisonyvonne.presentation.api.ChangePasswordRequest
+import net.persgroep.maisonyvonne.presentation.api.session.ChangePasswordRequest
+import net.persgroep.maisonyvonne.presentation.api.session.SessionDTO
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-
-data class SessionDTO(val displayName: String, val email: String, val role: UserRole)
 
 @RestController
 @RequestMapping("/api")

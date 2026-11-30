@@ -2,8 +2,8 @@ package net.persgroep.maisonyvonne.application.service
 
 import net.persgroep.maisonyvonne.application.command.CreateSeniorCommand
 import net.persgroep.maisonyvonne.application.command.UpdateSeniorCommand
-import net.persgroep.maisonyvonne.application.domain.Senior
-import net.persgroep.maisonyvonne.application.repository.SeniorRepository
+import net.persgroep.maisonyvonne.application.domain.senior.Senior
+import net.persgroep.maisonyvonne.application.port.out.SeniorRepository
 import org.springframework.stereotype.Service
 import java.util.UUID
 

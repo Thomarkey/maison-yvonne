@@ -1,6 +1,6 @@
 package net.persgroep.maisonyvonne.infrastructure.config.security
 
-import net.persgroep.maisonyvonne.application.domain.UserRole
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus

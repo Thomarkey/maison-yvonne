@@ -364,7 +364,7 @@ function SeniorForm({
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className={senior ? 'senior-edit-form' : undefined} onSubmit={submit}>
       <label>
         Roepnaam <span className="optional">— leeg = voornaam</span>
         <input value={preferredName} onChange={(e) => setPreferredName(e.target.value)} />
@@ -450,15 +450,15 @@ function VisitList({
         ) : (
           <ul className="meals">
             {upcoming.map((u) => (
-              <li key={`${u.visit.id}-${u.at}`}>
-                <span>
-                  {seniorName && <strong>{seniorName(u.visit.seniorId)}</strong>}
-                  <em>
+              <li className="visit-entry" key={`${u.visit.id}-${u.at}`}>
+                <div className="visit-entry__main">
+                  <em className="visit-date">
                     {dateFormat.format(new Date(u.at))}
                     {visitor(u.visit)}
-                  </em>{' '}
-                  {editButton(u.visit)}
-                </span>
+                  </em>
+                  {seniorName && <strong>{seniorName(u.visit.seniorId)}</strong>}
+                </div>
+                <div className="visit-entry__action">{editButton(u.visit)}</div>
               </li>
             ))}
           </ul>
@@ -472,21 +472,31 @@ function VisitList({
         ) : (
           <ul className="meals">
             {past.map((v) => (
-              <li key={v.id}>
-                <span>
-                  <strong>
-                    {seniorName && `${seniorName(v.seniorId)} `}
-                    {v.completed ? '✓' : '— nog niet voltooid'}
-                    {v.check === 'ATTENTION' && ' · aandachtspunt'}
+              <li className="visit-entry" key={v.id}>
+                <div className="visit-entry__main">
+                  <strong className="visit-entry__status">
+                    {seniorName
+                      ? `${seniorName(v.seniorId)} ${v.completed ? '✓' : '— Nog niet voltooid'}`
+                      : v.completed
+                        ? 'Voltooid ✓'
+                        : 'Nog niet voltooid'}
                   </strong>
-                  <em>
+                  <em className="visit-date">
                     {dateFormat.format(new Date(v.scheduledAt))}
                     {visitor(v)}
-                  </em>{' '}
-                  {editButton(v)}
-                  <p className="message">{v.familyMessage}</p>
-                  {v.internalNote && <em>Interne notitie: {v.internalNote}</em>}
-                </span>
+                  </em>
+                  {v.internalNote && (
+                    <div className="visit-internal-note">
+                      <strong>Aandachtspunt</strong>
+                      <p>{v.internalNote}</p>
+                    </div>
+                  )}
+                  <div className="visit-family-update">
+                    <span className="visit-family-update__label">Update voor familie</span>
+                    <p className="message">{v.familyMessage}</p>
+                  </div>
+                </div>
+                <div className="visit-entry__action">{editButton(v)}</div>
               </li>
             ))}
           </ul>

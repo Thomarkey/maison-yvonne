@@ -1,7 +1,7 @@
 package net.persgroep.maisonyvonne.presentation
 
 import net.persgroep.maisonyvonne.application.service.FamilyService
-import net.persgroep.maisonyvonne.presentation.api.FamilyDashboardDTO
+import net.persgroep.maisonyvonne.presentation.api.family.FamilyDashboardDTO
 import net.persgroep.maisonyvonne.infrastructure.config.security.MaisonYvonnePrincipal
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping

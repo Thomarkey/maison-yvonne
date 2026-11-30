@@ -1,11 +1,11 @@
 package net.persgroep.maisonyvonne.infrastructure.adapter
 
-import net.persgroep.maisonyvonne.application.domain.Account
-import net.persgroep.maisonyvonne.application.domain.AccountDocument
-import net.persgroep.maisonyvonne.application.domain.FamilyLink
-import net.persgroep.maisonyvonne.application.domain.Senior
-import net.persgroep.maisonyvonne.application.domain.SeniorDocument
-import net.persgroep.maisonyvonne.application.domain.UserRole
+import net.persgroep.maisonyvonne.application.domain.account.Account
+import net.persgroep.maisonyvonne.application.domain.account.FamilyLink
+import net.persgroep.maisonyvonne.application.domain.senior.Senior
+import net.persgroep.maisonyvonne.infrastructure.adapter.out.mongo.SeniorDocument
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
+import net.persgroep.maisonyvonne.infrastructure.adapter.out.mongo.AccountDocument
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
 import org.springframework.context.annotation.Profile

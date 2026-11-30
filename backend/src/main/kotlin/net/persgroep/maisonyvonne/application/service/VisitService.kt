@@ -2,15 +2,14 @@ package net.persgroep.maisonyvonne.application.service
 
 import net.persgroep.maisonyvonne.application.command.RegisterVisitCommand
 import net.persgroep.maisonyvonne.application.command.UpdateVisitCommand
-import net.persgroep.maisonyvonne.application.command.VisitDetails
-import net.persgroep.maisonyvonne.application.domain.MealSlot
-import net.persgroep.maisonyvonne.application.domain.NotYourVisitException
-import net.persgroep.maisonyvonne.application.domain.RegisteredVisit
-import net.persgroep.maisonyvonne.application.domain.Visit
-import net.persgroep.maisonyvonne.application.domain.YvonneCheck
-import net.persgroep.maisonyvonne.application.repository.AccountRepository
-import net.persgroep.maisonyvonne.application.repository.SeniorRepository
-import net.persgroep.maisonyvonne.application.repository.VisitRepository
+import net.persgroep.maisonyvonne.application.domain.visit.MealSlot
+import net.persgroep.maisonyvonne.application.domain.visit.NotYourVisitException
+import net.persgroep.maisonyvonne.application.domain.visit.Visit
+import net.persgroep.maisonyvonne.application.domain.visit.YvonneCheck
+import net.persgroep.maisonyvonne.application.port.out.AccountRepository
+import net.persgroep.maisonyvonne.application.port.out.SeniorRepository
+import net.persgroep.maisonyvonne.application.port.out.VisitRepository
+import net.persgroep.maisonyvonne.application.readmodel.visit.VisitWithCreatorName
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.util.Base64
@@ -29,8 +28,23 @@ class VisitService(
      * there is no draft step. A visit only becomes visible to family once published.
      */
     fun registerAndPublish(command: RegisterVisitCommand): Visit {
-        return validated(command.details)
-            .toVisit(id = UUID.randomUUID(), createdBy = command.registeredBy, publishedAt = null)
+        return validated(
+            Visit(
+                id = UUID.randomUUID(),
+                seniorId = command.seniorId,
+                scheduledAt = command.scheduledAt,
+                completed = command.completed,
+                check = command.check,
+                familyMessage = command.familyMessage,
+                momentOfWeek = command.momentOfWeek?.takeIf { it.isNotBlank() },
+                internalNote = command.internalNote?.takeIf { it.isNotBlank() },
+                meals = command.meals,
+                nextVisitAt = command.nextVisitAt,
+                createdBy = command.registeredBy,
+                publishedAt = null,
+                picture = command.picture,
+            ),
+        )
             .publish(clock.instant())
             .also { visits.add(it) }
     }
@@ -39,21 +53,36 @@ class VisitService(
     fun update(command: UpdateVisitCommand): Visit {
         val existing = visits.find(command.visitId) ?: throw NoSuchElementException("unknown visit ${command.visitId}")
         if (existing.createdBy != command.editedBy) throw NotYourVisitException(command.visitId)
-        return validated(command.details)
-            .toVisit(id = existing.id, createdBy = existing.createdBy, publishedAt = existing.publishedAt)
+        return validated(
+            Visit(
+                id = existing.id,
+                seniorId = command.seniorId,
+                scheduledAt = command.scheduledAt,
+                completed = command.completed,
+                check = command.check,
+                familyMessage = command.familyMessage,
+                momentOfWeek = command.momentOfWeek?.takeIf { it.isNotBlank() },
+                internalNote = command.internalNote?.takeIf { it.isNotBlank() },
+                meals = command.meals,
+                nextVisitAt = command.nextVisitAt,
+                createdBy = existing.createdBy,
+                publishedAt = existing.publishedAt,
+                picture = command.picture,
+            ),
+        )
             .also { visits.replace(it) }
     }
 
-    private fun validated(details: VisitDetails): VisitDetails {
-        requireNotNull(seniors.find(details.seniorId)) { "unknown senior ${details.seniorId}" }
-        validatePicture(details.picture)
-        require(details.check != YvonneCheck.ATTENTION || !details.internalNote.isNullOrBlank()) {
+    private fun validated(visit: Visit): Visit {
+        requireNotNull(seniors.find(visit.seniorId)) { "unknown senior ${visit.seniorId}" }
+        validatePicture(visit.picture)
+        require(visit.check != YvonneCheck.ATTENTION || !visit.internalNote.isNullOrBlank()) {
             "an attention point needs a short internal note"
         }
-        require(!details.completed || details.meals.map { it.slot }.toSet() == MealSlot.entries.toSet()) {
+        require(!visit.completed || visit.meals.map { it.slot }.toSet() == MealSlot.entries.toSet()) {
             "a completed visit carries all three meals"
         }
-        return details
+        return visit
     }
 
     private fun validatePicture(picture: String?) {
@@ -87,14 +116,13 @@ class VisitService(
         val PNG_SIGNATURE = listOf(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a).map { it.toByte() }
     }
 
-    fun visits() = withRegisteredBy(visits.findAll())
+    fun visits() = withCreatorNames(visits.findAll())
 
-    fun visitsBy(userId: UUID) = withRegisteredBy(visits.findByCreatedBy(userId))
+    fun visitsBy(userId: UUID) = withCreatorNames(visits.findByCreatedBy(userId))
 
-    /** One account lookup for the whole list, not one per visit. */
-    private fun withRegisteredBy(list: List<Visit>): List<RegisteredVisit> {
-        val names = accounts.displayNames(list.map { it.createdBy }.toSet())
-        return list.map { RegisteredVisit(visit = it, registeredBy = names[it.createdBy]) }
+    private fun withCreatorNames(visits: List<Visit>): List<VisitWithCreatorName> {
+        val names = accounts.displayNames(visits.map { it.createdBy }.toSet())
+        return visits.map { VisitWithCreatorName(it, names[it.createdBy]) }
     }
 
     fun recentDishNames() = visits.recentDishNames(limit = 50)

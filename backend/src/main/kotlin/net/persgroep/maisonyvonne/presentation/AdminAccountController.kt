@@ -1,9 +1,9 @@
 package net.persgroep.maisonyvonne.presentation
 
 import net.persgroep.maisonyvonne.application.service.AccountService
-import net.persgroep.maisonyvonne.presentation.api.AccountDTO
-import net.persgroep.maisonyvonne.presentation.api.CreateAccountRequest
-import net.persgroep.maisonyvonne.presentation.api.ResetPasswordRequest
+import net.persgroep.maisonyvonne.presentation.api.account.AccountDTO
+import net.persgroep.maisonyvonne.presentation.api.account.CreateAccountRequest
+import net.persgroep.maisonyvonne.presentation.api.account.ResetPasswordRequest
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable

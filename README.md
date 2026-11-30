@@ -7,6 +7,17 @@ Monolith: Spring Boot (Kotlin) backend that serves the React frontend bundle.
 
 The public website lives on `/`, the pilot app on `/app`.
 
+## Backend boundaries
+
+The backend keeps HTTP controllers as inbound adapters, application services as use cases,
+and MongoDB/security implementations as outbound adapters. Application ports live in
+`application/port/out`; Mongo documents and repositories live in
+`infrastructure/adapter/out/mongo`. Use cases depend on ports rather than Spring or MongoDB
+types. Domain types are grouped by business concept under `application/domain` (`account`,
+`senior`, and `visit`). Application query results live under `application/readmodel`.
+Presentation controllers live directly under `presentation`; API DTOs and request types are
+grouped under `presentation/api`.
+
 ## Develop
 
 Needs a local MongoDB (`brew services start mongodb-community`). The `dev` profile

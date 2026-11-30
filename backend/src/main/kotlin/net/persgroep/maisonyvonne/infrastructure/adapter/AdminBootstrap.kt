@@ -1,8 +1,8 @@
 package net.persgroep.maisonyvonne.infrastructure.adapter
 
 import net.persgroep.maisonyvonne.application.command.CreateAccountCommand
-import net.persgroep.maisonyvonne.application.domain.UserRole
-import net.persgroep.maisonyvonne.application.repository.AccountRepository
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
+import net.persgroep.maisonyvonne.application.port.out.AccountRepository
 import net.persgroep.maisonyvonne.application.service.AccountService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value

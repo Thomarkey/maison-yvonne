@@ -3,11 +3,11 @@ package net.persgroep.maisonyvonne.application.service
 import net.persgroep.maisonyvonne.application.command.ChangePasswordCommand
 import net.persgroep.maisonyvonne.application.command.CreateAccountCommand
 import net.persgroep.maisonyvonne.application.command.ResetPasswordCommand
-import net.persgroep.maisonyvonne.application.domain.Account
-import net.persgroep.maisonyvonne.application.domain.UserRole
-import net.persgroep.maisonyvonne.application.repository.AccountRepository
-import net.persgroep.maisonyvonne.application.repository.SeniorRepository
-import org.springframework.security.crypto.password.PasswordEncoder
+import net.persgroep.maisonyvonne.application.domain.account.Account
+import net.persgroep.maisonyvonne.application.domain.account.UserRole
+import net.persgroep.maisonyvonne.application.port.out.AccountRepository
+import net.persgroep.maisonyvonne.application.port.out.PasswordHasher
+import net.persgroep.maisonyvonne.application.port.out.SeniorRepository
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -15,7 +15,7 @@ import java.util.UUID
 class AccountService(
     private val accounts: AccountRepository,
     private val seniors: SeniorRepository,
-    private val passwords: PasswordEncoder,
+    private val passwords: PasswordHasher,
 ) {
 
     fun accounts() = accounts.findAll()
@@ -50,7 +50,7 @@ class AccountService(
 
     private fun hash(password: String): String {
         require(password.length >= MIN_PASSWORD_LENGTH) { "Een wachtwoord moet minstens $MIN_PASSWORD_LENGTH tekens hebben." }
-        return checkNotNull(passwords.encode(password)) { "encoder returned no hash" }
+        return checkNotNull(passwords.hash(password)) { "password hasher returned no hash" }
     }
 
     private companion object {

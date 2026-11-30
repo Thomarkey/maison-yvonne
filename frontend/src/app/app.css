@@ -167,6 +167,10 @@
   resize: vertical;
 }
 
+.senior-edit-form {
+  margin-bottom: 1.5rem;
+}
+
 .app label.check {
   display: flex;
   align-items: center;
@@ -364,6 +368,35 @@ p.check--attention {
   padding: 0.75rem 0;
 }
 
+.meals li.visit-entry {
+  justify-content: space-between;
+  gap: 1rem;
+  position: relative;
+}
+
+.visit-entry__main {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.visit-entry__action {
+  position: absolute;
+  top: 0.75rem;
+  right: 0;
+}
+
+.visit-entry__status {
+  padding-right: 6rem;
+}
+
+.visit-date {
+  display: block;
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+  padding-right: 6rem;
+}
+
 .meals li + li {
   border-top: 1px solid rgba(52, 45, 41, 0.12);
 }
@@ -371,6 +404,46 @@ p.check--attention {
 .meals strong {
   display: block;
   font-weight: 600;
+}
+
+.visit-family-update {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--green);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: #f4f6f1;
+}
+
+.visit-family-update__label,
+.visit-internal-note strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--green);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.visit-family-update .message {
+  font-size: 1.15rem;
+}
+
+.visit-internal-note {
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  border-left: 3px solid var(--terracotta);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: #fbf3ef;
+}
+
+.visit-internal-note strong {
+  color: #8c2f13;
+}
+
+.visit-internal-note p {
+  margin: 0;
+  font-size: 0.9rem;
 }
 
 .meals em {

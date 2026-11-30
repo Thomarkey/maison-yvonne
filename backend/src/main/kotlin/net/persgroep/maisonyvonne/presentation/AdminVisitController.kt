@@ -2,9 +2,9 @@ package net.persgroep.maisonyvonne.presentation
 
 import net.persgroep.maisonyvonne.application.service.VisitService
 import net.persgroep.maisonyvonne.infrastructure.config.security.MaisonYvonnePrincipal
-import net.persgroep.maisonyvonne.presentation.api.AdminVisitDTO
-import net.persgroep.maisonyvonne.presentation.api.PublishedVisitDTO
-import net.persgroep.maisonyvonne.presentation.api.VisitRequest
+import net.persgroep.maisonyvonne.presentation.api.visit.AdminVisitDTO
+import net.persgroep.maisonyvonne.presentation.api.visit.PublishedVisitDTO
+import net.persgroep.maisonyvonne.presentation.api.visit.VisitRequest
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
