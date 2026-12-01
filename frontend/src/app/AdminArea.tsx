@@ -474,17 +474,27 @@ function VisitList({
             {past.map((v) => (
               <li className="visit-entry" key={v.id}>
                 <div className="visit-entry__main">
-                  <strong className="visit-entry__status">
-                    {seniorName
-                      ? `${seniorName(v.seniorId)} ${v.completed ? '✓' : '— Nog niet voltooid'}`
-                      : v.completed
-                        ? 'Voltooid ✓'
-                        : 'Nog niet voltooid'}
-                  </strong>
-                  <em className="visit-date">
-                    {dateFormat.format(new Date(v.scheduledAt))}
-                    {visitor(v)}
-                  </em>
+                  {seniorName ? (
+                    <>
+                      <strong className="visit-entry__status">
+                        {`${seniorName(v.seniorId)} ${v.completed ? '✓' : '— Nog niet voltooid'}`}
+                      </strong>
+                      <em className="visit-date">
+                        {dateFormat.format(new Date(v.scheduledAt))}
+                        {visitor(v)}
+                      </em>
+                    </>
+                  ) : (
+                    <>
+                      <strong className="visit-date">
+                        {dateFormat.format(new Date(v.scheduledAt))}
+                        {visitor(v)}
+                      </strong>
+                      <em className="visit-entry__status">
+                        {v.completed ? 'Voltooid ✓' : 'Nog niet voltooid'}
+                      </em>
+                    </>
+                  )}
                   {v.internalNote && (
                     <div className="visit-internal-note">
                       <strong>Aandachtspunt</strong>

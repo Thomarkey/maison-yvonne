@@ -369,7 +369,8 @@ p.check--attention {
 }
 
 .meals li.visit-entry {
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 1rem;
   position: relative;
 }
@@ -381,13 +382,13 @@ p.check--attention {
 }
 
 .visit-entry__action {
-  position: absolute;
-  top: 0.75rem;
-  right: 0;
+  align-self: flex-end;
 }
 
 .visit-entry__status {
+  display: block;
   padding-right: 6rem;
+  margin-top: 0.25rem;
 }
 
 .visit-date {
