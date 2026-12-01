@@ -20,20 +20,20 @@ const ALLOWED_PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 /** Registers a new visit, or edits [visit] and calls [onSaved] when given one. */
 export function VisitForm({
-  adminName,
   visit,
+  fixedSeniorId,
   onSaved,
 }: {
-  adminName: string
   visit?: AdminVisit
+  fixedSeniorId?: string
   onSaved?: () => void
 }) {
   const now = new Date()
   const [seniors, setSeniors] = useState<Senior[]>([])
   const [dishNames, setDishNames] = useState<string[]>([])
-  const [seniorId, setSeniorId] = useState(visit?.seniorId ?? '')
+  const [seniorId, setSeniorId] = useState(visit?.seniorId ?? fixedSeniorId ?? '')
   const [scheduledAt, setScheduledAt] = useState(localValue(visit ? new Date(visit.scheduledAt) : now))
-  const [completed, setCompleted] = useState(visit?.completed ?? true)
+  const [completed, setCompleted] = useState(visit?.completed ?? false)
   const [attention, setAttention] = useState(visit?.check === 'ATTENTION')
   const [internalNote, setInternalNote] = useState(visit?.internalNote ?? '')
   const [familyMessage, setFamilyMessage] = useState(visit?.familyMessage ?? '')
@@ -61,11 +61,11 @@ export function VisitForm({
     getJson<Senior[]>('/api/admin/seniors')
       .then((list) => {
         setSeniors(list)
-        if (list.length === 1 && !visit) setSeniorId(list[0].id)
+        if (!visit) setSeniorId(fixedSeniorId ?? (list.length === 1 ? list[0].id : ''))
       })
       .catch((e: Error) => setError(e.message))
     getJson<string[]>('/api/admin/dish-names').then(setDishNames).catch(() => setDishNames([]))
-  }, [visit])
+  }, [visit, fixedSeniorId])
 
   const senior = seniors.find((s) => s.id === seniorId)
 
@@ -89,6 +89,7 @@ export function VisitForm({
       .then(() => {
         if (onSaved) return onSaved()
         setPublishedFor(senior?.preferredName ?? null)
+        setCompleted(false)
         setFamilyMessage('')
         setMomentOfWeek('')
         setInternalNote('')
@@ -147,12 +148,16 @@ export function VisitForm({
 
   return (
     <form className="visit-form" onSubmit={submit}>
-      <p className="hello">Dag {adminName}</p>
       <h1>{visit ? 'Bezoek bewerken' : 'Bezoek registreren'}</h1>
 
       <label>
         Senior
-        <select value={seniorId} onChange={(e) => setSeniorId(e.target.value)} required>
+        <select
+          value={seniorId}
+          onChange={(e) => setSeniorId(e.target.value)}
+          required
+          disabled={!!fixedSeniorId}
+        >
           <option value="">Kies…</option>
           {seniors.map((s) => (
             <option key={s.id} value={s.id}>

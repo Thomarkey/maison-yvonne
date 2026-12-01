@@ -65,7 +65,7 @@ export function AppShell() {
       </header>
       {!session && <LoginForm onLoggedIn={setSession} />}
       {session && changingPassword && <PasswordForm onDone={() => setChangingPassword(false)} />}
-      {session?.role === 'ADMIN' && <AdminArea adminName={session.displayName} />}
+      {session?.role === 'ADMIN' && <AdminArea />}
       {session?.role === 'FAMILY' && <FamilyDashboard />}
     </main>
   )

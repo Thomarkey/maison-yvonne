@@ -169,6 +169,9 @@
 
 .senior-edit-form {
   margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: #fff;
 }
 
 .app label.check {
@@ -282,6 +285,20 @@
 .visit-form > .linkish {
   display: block;
   margin: 1.25rem 0 0 auto;
+}
+
+.senior-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.senior-form-actions > .btn {
+  font-size: 0.85rem;
+}
+
+.senior-form-actions > .linkish {
+  margin-left: auto;
 }
 
 .visit-form > .meal-section {
@@ -511,10 +528,25 @@ p.check--attention {
   color: var(--cream);
 }
 
+.my-visits-new-item summary {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.tabs button:last-child {
+  margin-left: auto;
+}
+
 .card.senior summary {
   font-family: var(--serif);
   font-size: 1.3rem;
   cursor: pointer;
+}
+
+.card.senior .new-item summary {
+  font-family: inherit;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
 }
 
 .card.senior[open] summary {
@@ -523,6 +555,50 @@ p.check--attention {
 
 .card.senior .card {
   background: #fff;
+}
+
+.card.senior > .new-item[open] > form {
+  margin-top: 1rem;
+  background: #fff;
+}
+
+.my-visits-list > .card {
+  background: #fff;
+}
+
+.card.senior .card.visit-edit-panel {
+  background: var(--sage);
+}
+
+.senior-family {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.senior-family li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem 0;
+}
+
+.senior-family li + li {
+  border-top: 1px solid rgba(52, 45, 41, 0.12);
+}
+
+.senior-family span {
+  color: var(--chocolate);
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.senior-family__identity {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.senior-family .senior-family__email {
+  opacity: 0.7;
 }
 
 .new-item {
@@ -544,6 +620,17 @@ p.check--attention {
   display: none;
 }
 
-.new-item[open] summary {
-  margin-bottom: 1rem;
+.new-item[open] > form {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--sage);
+}
+
+.new-item[open] > form > .linkish {
+  display: block;
+  margin: 1.25rem 0 0 auto;
+}
+
+.new-item[open] > summary {
+  display: none;
 }

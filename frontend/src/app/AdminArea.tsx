@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getJson, postJson, putJson, type Account, type AdminVisit, type Role, type Senior } from './api'
 import { VisitForm } from './VisitForm'
 
@@ -18,8 +18,9 @@ const dateFormat = new Intl.DateTimeFormat('nl-BE', {
   minute: '2-digit',
 })
 
-export function AdminArea({ adminName }: { adminName: string }) {
+export function AdminArea() {
   const [tab, setTab] = useState<Tab>('mine')
+  const [tabView, setTabView] = useState(0)
 
   return (
     <>
@@ -30,15 +31,18 @@ export function AdminArea({ adminName }: { adminName: string }) {
             type="button"
             role="tab"
             aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key)
+              setTabView((view) => view + 1)
+            }}
           >
             {t.label}
           </button>
         ))}
       </nav>
-      {tab === 'mine' && <MyVisits adminName={adminName} />}
-      {tab === 'seniors' && <SeniorsOverview adminName={adminName} />}
-      {tab === 'accounts' && <AccountsOverview />}
+      {tab === 'mine' && <MyVisits key={tabView} />}
+      {tab === 'seniors' && <SeniorsOverview key={tabView} />}
+      {tab === 'accounts' && <AccountsOverview key={tabView} />}
     </>
   )
 }
@@ -56,11 +60,13 @@ function useAdminData<T>(url: string) {
   return { data, error, reload: () => setVersion((v) => v + 1) }
 }
 
-function MyVisits({ adminName }: { adminName: string }) {
+function MyVisits() {
   const visits = useAdminData<AdminVisit[]>('/api/admin/visits/mine')
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
   // remounting the <details> closes it again once the new visit is saved
   const [added, setAdded] = useState(0)
+  const [editingVisit, setEditingVisit] = useState<AdminVisit | null>(null)
+  const [newVisitOpen, setNewVisitOpen] = useState(false)
 
   if (visits.error) return <p className="error">{visits.error}</p>
   if (!visits.data) return null
@@ -69,38 +75,59 @@ function MyVisits({ adminName }: { adminName: string }) {
     seniors.data?.find((s) => s.id === seniorId)?.preferredName ?? '—'
   return (
     <>
-      <details className="new-item" key={added}>
-        <summary className="btn">+ Nieuw bezoek</summary>
+      <details className="new-item my-visits-new-item" key={added} open={newVisitOpen}>
+        <summary
+          className="btn"
+          onClick={(event) => {
+            event.preventDefault()
+            setEditingVisit(null)
+            setNewVisitOpen((open) => !open)
+          }}
+        >
+          + Nieuw bezoek
+        </summary>
         <VisitForm
-          adminName={adminName}
           onSaved={() => {
             setAdded((n) => n + 1)
+            setNewVisitOpen(false)
             visits.reload()
           }}
         />
       </details>
-      <VisitList
-        visits={visits.data}
-        seniorName={name}
-        editable={new Set(visits.data.map((v) => v.id))}
-        adminName={adminName}
-        onChanged={visits.reload}
-      />
+      <div className="card my-visits-list">
+        <VisitList
+          visits={visits.data}
+          seniorName={name}
+          editable={new Set(visits.data.map((v) => v.id))}
+          editing={editingVisit}
+          onEditingChange={(visit) => {
+            setEditingVisit(visit)
+            if (visit) setNewVisitOpen(false)
+          }}
+          onChanged={visits.reload}
+        />
+      </div>
     </>
   )
 }
 
-function SeniorsOverview({ adminName }: { adminName: string }) {
+function SeniorsOverview() {
   const visits = useAdminData<AdminVisit[]>('/api/admin/visits')
   // only your own visits can be edited, from any tab
   const mine = useAdminData<AdminVisit[]>('/api/admin/visits/mine')
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
+  const accounts = useAdminData<Account[]>('/api/admin/accounts')
   const [editing, setEditing] = useState<string | null>(null)
+  const [editingVisit, setEditingVisit] = useState<AdminVisit | null>(null)
+  const [newVisitSeniorId, setNewVisitSeniorId] = useState<string | null>(null)
+  const [newSeniorKey, setNewSeniorKey] = useState(0)
+  const newSeniorDetails = useRef<HTMLDetailsElement>(null)
 
-  const error = visits.error ?? seniors.error
+  const error = visits.error ?? seniors.error ?? accounts.error
   if (error) return <p className="error">{error}</p>
-  if (!visits.data || !seniors.data) return null
+  if (!visits.data || !seniors.data || !accounts.data) return null
 
+  const allAccounts = accounts.data
   const editable = new Set(mine.data?.map((v) => v.id))
   const changed = () => {
     visits.reload()
@@ -109,16 +136,27 @@ function SeniorsOverview({ adminName }: { adminName: string }) {
 
   return (
     <>
-      <details className="new-item">
+      <details className="new-item" ref={newSeniorDetails}>
         <summary className="btn">+ Nieuwe senior</summary>
-        <SeniorForm onSaved={seniors.reload} />
+        <SeniorForm
+          key={newSeniorKey}
+          onSaved={seniors.reload}
+          onCancel={() => {
+            if (newSeniorDetails.current) newSeniorDetails.current.open = false
+            setNewSeniorKey((key) => key + 1)
+          }}
+        />
       </details>
       {seniors.data.map((senior) => {
         const theirs = visits.data?.filter((v) => v.seniorId === senior.id) ?? []
+        const family = allAccounts.filter(
+          (account) => account.role === 'FAMILY' && account.links.some((link) => link.seniorId === senior.id),
+        )
         return (
           <details className="card senior" key={senior.id}>
             <summary>
-              {senior.preferredName} <span className="optional">— {theirs.length} bezoeken</span>
+              <strong>{senior.preferredName}</strong>{' '}
+              <span className="optional">— {theirs.length} bezoeken</span>
             </summary>
             {editing === senior.id ? (
               <SeniorForm
@@ -137,7 +175,53 @@ function SeniorsOverview({ adminName }: { adminName: string }) {
                 </button>
               </p>
             )}
-            <VisitList visits={theirs} editable={editable} adminName={adminName} onChanged={changed} showVisitor />
+            {family.length > 0 && (
+              <ul className="senior-family">
+                {family.map((account) => {
+                  const link = account.links.find((item) => item.seniorId === senior.id)
+                  return (
+                    <li key={account.id}>
+                      <div className="senior-family__identity">
+                        <span>{account.displayName}</span>
+                        <span>— {link?.relationLabel ?? 'Familie'}</span>
+                      </div>
+                      <span className="senior-family__email">{account.email}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <details className="new-item" open={newVisitSeniorId === senior.id}>
+              <summary
+                className="btn"
+                onClick={(event) => {
+                  event.preventDefault()
+                  setEditingVisit(null)
+                  setNewVisitSeniorId((current) => current === senior.id ? null : senior.id)
+                }}
+              >
+                + Nieuw bezoek
+              </summary>
+              <VisitForm
+                key={senior.id}
+                fixedSeniorId={senior.id}
+                onSaved={() => {
+                  setNewVisitSeniorId(null)
+                  changed()
+                }}
+              />
+            </details>
+            <VisitList
+              visits={theirs}
+              editable={editable}
+              editing={editingVisit?.seniorId === senior.id ? editingVisit : null}
+              onEditingChange={(visit) => {
+                setEditingVisit(visit)
+                if (visit) setNewVisitSeniorId(null)
+              }}
+              onChanged={changed}
+              showVisitor
+            />
           </details>
         )
       })}
@@ -148,6 +232,8 @@ function SeniorsOverview({ adminName }: { adminName: string }) {
 function AccountsOverview() {
   const accounts = useAdminData<Account[]>('/api/admin/accounts')
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
+  const [newAccountKey, setNewAccountKey] = useState(0)
+  const newAccountDetails = useRef<HTMLDetailsElement>(null)
 
   if (accounts.error) return <p className="error">{accounts.error}</p>
   if (!accounts.data) return null
@@ -159,9 +245,16 @@ function AccountsOverview() {
 
   return (
     <>
-      <details className="new-item">
+      <details className="new-item" ref={newAccountDetails}>
         <summary className="btn">+ Nieuw account</summary>
-        <AccountForm onSaved={accounts.reload} />
+        <AccountForm
+          key={newAccountKey}
+          onSaved={accounts.reload}
+          onCancel={() => {
+            if (newAccountDetails.current) newAccountDetails.current.open = false
+            setNewAccountKey((key) => key + 1)
+          }}
+        />
       </details>
       <AccountList title="Admins" accounts={accounts.data.filter((a) => a.role === 'ADMIN')} />
       <AccountList
@@ -256,7 +349,7 @@ function ResetPasswordForm({ account, onDone }: { account: Account; onDone: () =
 }
 
 /** Hands out an account with a starting password; its owner changes it after logging in. */
-function AccountForm({ onSaved }: { onSaved: () => void }) {
+function AccountForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
   const empty = { email: '', displayName: '', role: 'FAMILY' as Role, password: '', seniorId: '', relationLabel: '' }
   const [form, setForm] = useState(empty)
@@ -283,7 +376,7 @@ function AccountForm({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="account-form" onSubmit={submit}>
       <label>
         E-mailadres
         <input type="email" value={form.email} onChange={set('email')} required />
@@ -327,6 +420,9 @@ function AccountForm({ onSaved }: { onSaved: () => void }) {
       <button className="btn" type="submit" disabled={busy}>
         Account aanmaken
       </button>
+      <button className="linkish" type="button" onClick={onCancel}>
+        Annuleren
+      </button>
     </form>
   )
 }
@@ -364,7 +460,7 @@ function SeniorForm({
   }
 
   return (
-    <form className={senior ? 'senior-edit-form' : undefined} onSubmit={submit}>
+    <form className={senior ? 'senior-edit-form' : onCancel ? 'senior-new-form' : undefined} onSubmit={submit}>
       <label>
         Roepnaam <span className="optional">— leeg = voornaam</span>
         <input value={preferredName} onChange={(e) => setPreferredName(e.target.value)} />
@@ -374,14 +470,16 @@ function SeniorForm({
         <input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
       </label>
       {error && <p className="error">{error}</p>}
-      <button className="btn" type="submit" disabled={busy}>
-        {senior ? 'Opslaan' : 'Senior toevoegen'}
-      </button>
-      {onCancel && (
-        <button className="linkish" type="button" onClick={onCancel}>
-          Annuleren
+      <div className="senior-form-actions">
+        <button className="btn" type="submit" disabled={busy}>
+          {senior ? 'Opslaan' : 'Senior toevoegen'}
         </button>
-      )}
+        {onCancel && (
+          <button className="linkish" type="button" onClick={onCancel}>
+            Annuleren
+          </button>
+        )}
+      </div>
     </form>
   )
 }
@@ -394,30 +492,31 @@ function VisitList({
   visits,
   seniorName,
   editable,
-  adminName,
+  editing,
+  onEditingChange,
   onChanged,
   showVisitor = false,
 }: {
   visits: AdminVisit[]
   seniorName?: (id: string) => string
   editable: Set<string>
-  adminName: string
+  editing: AdminVisit | null
+  onEditingChange: (visit: AdminVisit | null) => void
   onChanged: () => void
   /** Show which admin did each visit — for overviews that mix visits of several admins. */
   showVisitor?: boolean
 }) {
-  const [editing, setEditing] = useState<AdminVisit | null>(null)
-
   if (editing) {
     return (
-      <VisitForm
-        adminName={adminName}
-        visit={editing}
-        onSaved={() => {
-          setEditing(null)
-          onChanged()
-        }}
-      />
+      <div className="card visit-edit-panel">
+        <VisitForm
+          visit={editing}
+          onSaved={() => {
+            onEditingChange(null)
+            onChanged()
+          }}
+        />
+      </div>
     )
   }
 
@@ -436,7 +535,7 @@ function VisitList({
 
   const editButton = (visit: AdminVisit) =>
     editable.has(visit.id) && (
-      <button type="button" className="linkish" onClick={() => setEditing(visit)}>
+      <button type="button" className="linkish" onClick={() => onEditingChange(visit)}>
         Bewerken
       </button>
     )
