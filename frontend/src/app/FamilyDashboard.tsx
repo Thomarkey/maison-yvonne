@@ -26,6 +26,7 @@ export function FamilyDashboard() {
         if (!lastVisit) {
           return (
             <section className="card" key={senior.id}>
+              <SeniorIdentity senior={senior} />
               <h1>{senior.preferredName}</h1>
               <p>Zodra Maison Yvonne langs is geweest, vind je de update hier.</p>
             </section>
@@ -38,6 +39,7 @@ export function FamilyDashboard() {
         return (
           <article key={senior.id}>
             <section className={`visited ${lastVisit.completed ? '' : 'visited--missed'}`}>
+              <SeniorIdentity senior={senior} />
               <p className="tick">{lastVisit.completed ? '✓' : '—'}</p>
               <h1>
                 {lastVisit.completed
@@ -93,5 +95,15 @@ export function FamilyDashboard() {
         )
       })}
     </>
+  )
+}
+
+function SeniorIdentity({ senior }: { senior: FamilyUpdate['senior'] }) {
+  return senior.picture ? (
+    <img className="family-senior-avatar" src={senior.picture} alt={`Profielfoto van ${senior.preferredName}`} />
+  ) : (
+    <span className="family-senior-avatar family-senior-avatar--empty" aria-hidden="true">
+      {senior.preferredName.slice(0, 1).toUpperCase()}
+    </span>
   )
 }

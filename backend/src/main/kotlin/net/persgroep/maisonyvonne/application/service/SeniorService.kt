@@ -17,14 +17,24 @@ class SeniorService(private val seniors: SeniorRepository) {
             id = UUID.randomUUID(),
             preferredName = preferredNameOrFirstName(command.preferredName, command.fullName),
             fullName = command.fullName,
-        ).also { seniors.save(it) }
+            picture = command.picture,
+            address = command.address,
+        ).also {
+            ImageDataUrlValidator.validate(it.picture)
+            seniors.save(it)
+        }
 
     fun update(command: UpdateSeniorCommand): Senior {
         val existing = seniors.find(command.seniorId) ?: throw NoSuchElementException("unknown senior ${command.seniorId}")
         return existing.copy(
             preferredName = preferredNameOrFirstName(command.preferredName, command.fullName),
             fullName = command.fullName,
-        ).also { seniors.save(it) }
+            picture = command.picture,
+            address = command.address,
+        ).also {
+            ImageDataUrlValidator.validate(it.picture)
+            seniors.save(it)
+        }
     }
 
     /** No preferred name given: call them by the first name from their full name. */

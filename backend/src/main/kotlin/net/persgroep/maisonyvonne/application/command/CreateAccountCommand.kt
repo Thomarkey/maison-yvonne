@@ -10,4 +10,5 @@ data class CreateAccountCommand(
     val role: UserRole,
     val password: String,
     val link: FamilyLink?,
+    val phoneNumber: String? = null,
 )

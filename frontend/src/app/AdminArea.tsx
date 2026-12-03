@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { getJson, postJson, putJson, type Account, type AdminVisit, type Role, type Senior } from './api'
 import { VisitForm } from './VisitForm'
+import { EditActionButton } from './EditActionButton'
 
-const TABS = [
+export const ADMIN_TABS = [
   { key: 'mine', label: 'Mijn bezoeken' },
   { key: 'seniors', label: 'Seniors' },
   { key: 'accounts', label: 'Accounts' },
 ] as const
 
-type Tab = (typeof TABS)[number]['key']
+export type AdminTab = (typeof ADMIN_TABS)[number]['key']
 
 const dateFormat = new Intl.DateTimeFormat('nl-BE', {
   weekday: 'long',
@@ -18,32 +19,33 @@ const dateFormat = new Intl.DateTimeFormat('nl-BE', {
   minute: '2-digit',
 })
 
-export function AdminArea() {
-  const [tab, setTab] = useState<Tab>('mine')
-  const [tabView, setTabView] = useState(0)
-
+export function AdminArea({
+  tab,
+  viewKey,
+  seniorToOpen,
+  onNavigateToSenior,
+  onSeniorOpened,
+}: {
+  tab: AdminTab
+  viewKey: number
+  seniorToOpen: string | null
+  onNavigateToSenior: (seniorId: string) => void
+  onSeniorOpened: () => void
+}) {
   return (
-    <>
-      <nav className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => {
-              setTab(t.key)
-              setTabView((view) => view + 1)
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-      {tab === 'mine' && <MyVisits key={tabView} />}
-      {tab === 'seniors' && <SeniorsOverview key={tabView} />}
-      {tab === 'accounts' && <AccountsOverview key={tabView} />}
-    </>
+    <div className="admin-content">
+      {tab === 'mine' && <MyVisits key={viewKey} />}
+      {tab === 'seniors' && (
+        <SeniorsOverview
+          key={viewKey}
+          seniorToOpen={seniorToOpen}
+          onSeniorOpened={onSeniorOpened}
+        />
+      )}
+      {tab === 'accounts' && (
+        <AccountsOverview key={viewKey} onNavigateToSenior={onNavigateToSenior} />
+      )}
+    </div>
   )
 }
 
@@ -75,25 +77,30 @@ function MyVisits() {
     seniors.data?.find((s) => s.id === seniorId)?.preferredName ?? '—'
   return (
     <>
-      <details className="new-item my-visits-new-item" key={added} open={newVisitOpen}>
-        <summary
-          className="btn"
-          onClick={(event) => {
-            event.preventDefault()
-            setEditingVisit(null)
-            setNewVisitOpen((open) => !open)
-          }}
-        >
-          + Nieuw bezoek
-        </summary>
-        <VisitForm
-          onSaved={() => {
-            setAdded((n) => n + 1)
-            setNewVisitOpen(false)
-            visits.reload()
-          }}
-        />
-      </details>
+      <div className="section-toolbar">
+        <div className="section-toolbar__heading">
+          <h1>Mijn bezoeken</h1>
+        </div>
+        <details className="new-item my-visits-new-item" key={added} open={newVisitOpen}>
+          <summary
+            className="btn"
+            onClick={(event) => {
+              event.preventDefault()
+              setEditingVisit(null)
+              setNewVisitOpen((open) => !open)
+            }}
+          >
+            + Nieuw bezoek
+          </summary>
+          <VisitForm
+            onSaved={() => {
+              setAdded((n) => n + 1)
+              setNewVisitOpen(false)
+              visits.reload()
+            }}
+          />
+        </details>
+      </div>
       <div className="card my-visits-list">
         <VisitList
           visits={visits.data}
@@ -111,7 +118,13 @@ function MyVisits() {
   )
 }
 
-function SeniorsOverview() {
+function SeniorsOverview({
+  seniorToOpen,
+  onSeniorOpened,
+}: {
+  seniorToOpen: string | null
+  onSeniorOpened: () => void
+}) {
   const visits = useAdminData<AdminVisit[]>('/api/admin/visits')
   // only your own visits can be edited, from any tab
   const mine = useAdminData<AdminVisit[]>('/api/admin/visits/mine')
@@ -120,8 +133,19 @@ function SeniorsOverview() {
   const [editing, setEditing] = useState<string | null>(null)
   const [editingVisit, setEditingVisit] = useState<AdminVisit | null>(null)
   const [newVisitSeniorId, setNewVisitSeniorId] = useState<string | null>(null)
+  const [openSeniorPanel, setOpenSeniorPanel] = useState<{ seniorId: string; panel: 'family' | 'visits' } | null>(null)
   const [newSeniorKey, setNewSeniorKey] = useState(0)
   const newSeniorDetails = useRef<HTMLDetailsElement>(null)
+  const seniorCards = useRef(new Map<string, HTMLDetailsElement>())
+
+  useEffect(() => {
+    if (!seniorToOpen || !seniors.data) return
+    const card = seniorCards.current.get(seniorToOpen)
+    if (!card) return
+    card.open = true
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    onSeniorOpened()
+  }, [seniorToOpen, seniors.data, onSeniorOpened])
 
   const error = visits.error ?? seniors.error ?? accounts.error
   if (error) return <p className="error">{error}</p>
@@ -136,28 +160,57 @@ function SeniorsOverview() {
 
   return (
     <>
-      <details className="new-item" ref={newSeniorDetails}>
-        <summary className="btn">+ Nieuwe senior</summary>
-        <SeniorForm
-          key={newSeniorKey}
-          onSaved={seniors.reload}
-          onCancel={() => {
-            if (newSeniorDetails.current) newSeniorDetails.current.open = false
-            setNewSeniorKey((key) => key + 1)
-          }}
-        />
-      </details>
+      <div className="section-toolbar">
+        <div className="section-toolbar__heading">
+          <h1>Seniors</h1>
+        </div>
+        <details className="new-item new-senior-item" ref={newSeniorDetails}>
+          <summary className="btn">+ Nieuwe senior</summary>
+          <SeniorForm
+            key={newSeniorKey}
+            onSaved={seniors.reload}
+            onCancel={() => {
+              if (newSeniorDetails.current) newSeniorDetails.current.open = false
+              setNewSeniorKey((key) => key + 1)
+            }}
+          />
+        </details>
+      </div>
       {seniors.data.map((senior) => {
         const theirs = visits.data?.filter((v) => v.seniorId === senior.id) ?? []
         const family = allAccounts.filter(
           (account) => account.role === 'FAMILY' && account.links.some((link) => link.seniorId === senior.id),
         )
         return (
-          <details className="card senior" key={senior.id}>
+          <details
+            className="card senior"
+            key={senior.id}
+            ref={(element) => {
+              if (element) seniorCards.current.set(senior.id, element)
+              else seniorCards.current.delete(senior.id)
+            }}
+          >
             <summary>
-              <strong>{senior.preferredName}</strong>{' '}
-              <span className="optional">— {theirs.length} bezoeken</span>
+              {senior.picture ? (
+                <img
+                  className="senior-avatar"
+                  src={senior.picture}
+                  alt={`Profielfoto van ${senior.preferredName}`}
+                />
+              ) : (
+                <span className="senior-avatar senior-avatar--empty" aria-hidden="true">
+                  {senior.preferredName.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <strong>{senior.preferredName}</strong>
             </summary>
+            {editing !== senior.id && (
+              <EditActionButton
+                label="Gegevens bewerken"
+                className="senior-edit-button"
+                onClick={() => setEditing(senior.id)}
+              />
+            )}
             {editing === senior.id ? (
               <SeniorForm
                 senior={senior}
@@ -168,60 +221,121 @@ function SeniorsOverview() {
                 onCancel={() => setEditing(null)}
               />
             ) : (
-              <p>
-                {senior.fullName}{' '}
-                <button type="button" className="linkish" onClick={() => setEditing(senior.id)}>
-                  Gegevens bewerken
-                </button>
-              </p>
+              <div className="senior-details">
+                <p>{senior.fullName}</p>
+                {senior.address && (
+                  <p className="senior-address">
+                    {[
+                      [senior.address.street, senior.address.houseNumber]
+                        .filter(Boolean)
+                        .join(' '),
+                      senior.address.box ? `bus ${senior.address.box}` : '',
+                      [senior.address.postalCode, senior.address.municipality]
+                        .filter(Boolean)
+                        .join(' '),
+                    ].filter(Boolean).join(', ')}
+                  </p>
+                )}
+              </div>
             )}
-            {family.length > 0 && (
-              <ul className="senior-family">
-                {family.map((account) => {
-                  const link = account.links.find((item) => item.seniorId === senior.id)
-                  return (
-                    <li key={account.id}>
-                      <div className="senior-family__identity">
-                        <span>{account.displayName}</span>
-                        <span>— {link?.relationLabel ?? 'Familie'}</span>
-                      </div>
-                      <span className="senior-family__email">{account.email}</span>
-                    </li>
+            {editing !== senior.id && (
+              <div className="senior-tabs" aria-label={`Gegevens van ${senior.preferredName}`}>
+              <button
+                type="button"
+                className={`senior-tab${openSeniorPanel?.seniorId === senior.id && openSeniorPanel.panel === 'visits' ? ' is-active' : ''}`}
+                aria-expanded={openSeniorPanel?.seniorId === senior.id && openSeniorPanel.panel === 'visits'}
+                aria-controls={`senior-visits-${senior.id}`}
+                onClick={() =>
+                  setOpenSeniorPanel((current) =>
+                    current?.seniorId === senior.id && current.panel === 'visits'
+                      ? null
+                      : { seniorId: senior.id, panel: 'visits' },
                   )
-                })}
-              </ul>
-            )}
-            <details className="new-item" open={newVisitSeniorId === senior.id}>
-              <summary
-                className="btn"
-                onClick={(event) => {
-                  event.preventDefault()
-                  setEditingVisit(null)
-                  setNewVisitSeniorId((current) => current === senior.id ? null : senior.id)
-                }}
+                }
               >
-                + Nieuw bezoek
-              </summary>
-              <VisitForm
-                key={senior.id}
-                fixedSeniorId={senior.id}
-                onSaved={() => {
-                  setNewVisitSeniorId(null)
-                  changed()
-                }}
-              />
-            </details>
-            <VisitList
-              visits={theirs}
-              editable={editable}
-              editing={editingVisit?.seniorId === senior.id ? editingVisit : null}
-              onEditingChange={(visit) => {
-                setEditingVisit(visit)
-                if (visit) setNewVisitSeniorId(null)
-              }}
-              onChanged={changed}
-              showVisitor
-            />
+                Bezoeken
+              </button>
+              <button
+                type="button"
+                className={`senior-tab${openSeniorPanel?.seniorId === senior.id && openSeniorPanel.panel === 'family' ? ' is-active' : ''}`}
+                aria-expanded={openSeniorPanel?.seniorId === senior.id && openSeniorPanel.panel === 'family'}
+                aria-controls={`senior-family-${senior.id}`}
+                onClick={() =>
+                  setOpenSeniorPanel((current) =>
+                    current?.seniorId === senior.id && current.panel === 'family'
+                      ? null
+                      : { seniorId: senior.id, panel: 'family' },
+                  )
+                }
+              >
+                Familie
+              </button>
+              </div>
+            )}
+            {editing !== senior.id &&
+              openSeniorPanel?.seniorId === senior.id &&
+              openSeniorPanel.panel === 'family' && (
+              <section className="senior-tab-panel" id={`senior-family-${senior.id}`}>
+                {family.length > 0 ? (
+                  <ul className="senior-family">
+                    {family.map((account) => {
+                      const link = account.links.find((item) => item.seniorId === senior.id)
+                      return (
+                        <li className="senior-family-entry" key={account.id}>
+                          <div className="senior-family__details">
+                            <strong>{account.displayName}</strong>
+                            {link?.relationLabel && <span>{link.relationLabel}</span>}
+                            {account.phoneNumber && <span>{account.phoneNumber}</span>}
+                            <span className="senior-family__email">{account.email}</span>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : (
+                  <p className="senior-tab-empty">Nog geen familie gekoppeld.</p>
+                )}
+              </section>
+            )}
+            {editing !== senior.id &&
+              openSeniorPanel?.seniorId === senior.id &&
+              openSeniorPanel.panel === 'visits' && (
+              <section className="senior-tab-panel" id={`senior-visits-${senior.id}`}>
+                <VisitList
+                  visits={theirs}
+                  editable={editable}
+                  editing={editingVisit?.seniorId === senior.id ? editingVisit : null}
+                  upcomingAction={
+                    <details className="new-item senior-new-visit" open={newVisitSeniorId === senior.id}>
+                      <summary
+                        className="btn"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          setEditingVisit(null)
+                          setNewVisitSeniorId((current) => current === senior.id ? null : senior.id)
+                        }}
+                      >
+                        + Nieuw bezoek
+                      </summary>
+                      <VisitForm
+                        key={senior.id}
+                        fixedSeniorId={senior.id}
+                        onSaved={() => {
+                          setNewVisitSeniorId(null)
+                          changed()
+                        }}
+                      />
+                    </details>
+                  }
+                  onEditingChange={(visit) => {
+                    setEditingVisit(visit)
+                    if (visit) setNewVisitSeniorId(null)
+                  }}
+                  onChanged={changed}
+                  showVisitor
+                />
+              </section>
+            )}
           </details>
         )
       })}
@@ -229,7 +343,7 @@ function SeniorsOverview() {
   )
 }
 
-function AccountsOverview() {
+function AccountsOverview({ onNavigateToSenior }: { onNavigateToSenior: (seniorId: string) => void }) {
   const accounts = useAdminData<Account[]>('/api/admin/accounts')
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
   const [newAccountKey, setNewAccountKey] = useState(0)
@@ -239,28 +353,36 @@ function AccountsOverview() {
   if (!accounts.data) return null
 
   const seniorName = (id: string) => seniors.data?.find((s) => s.id === id)?.fullName ?? '—'
-  // e.g. "dochter van Louisa Vermeulen"
-  const relation = (account: Account) =>
-    account.links.map((l) => `${l.relationLabel ?? 'familie'} van ${seniorName(l.seniorId)}`).join(', ')
 
   return (
     <>
-      <details className="new-item" ref={newAccountDetails}>
-        <summary className="btn">+ Nieuw account</summary>
-        <AccountForm
-          key={newAccountKey}
-          onSaved={accounts.reload}
-          onCancel={() => {
-            if (newAccountDetails.current) newAccountDetails.current.open = false
-            setNewAccountKey((key) => key + 1)
-          }}
-        />
-      </details>
-      <AccountList title="Admins" accounts={accounts.data.filter((a) => a.role === 'ADMIN')} />
+      <div className="section-toolbar section-toolbar--plain">
+        <div className="section-toolbar__heading">
+          <h1>Accounts</h1>
+        </div>
+        <details className="new-item new-account-item" ref={newAccountDetails}>
+          <summary className="btn">+ Nieuw account</summary>
+          <AccountForm
+            key={newAccountKey}
+            onSaved={accounts.reload}
+            onCancel={() => {
+              if (newAccountDetails.current) newAccountDetails.current.open = false
+              setNewAccountKey((key) => key + 1)
+            }}
+          />
+        </details>
+      </div>
+      <AccountList
+        title="Admins"
+        accounts={accounts.data.filter((a) => a.role === 'ADMIN')}
+        onChanged={accounts.reload}
+      />
       <AccountList
         title="Familie"
         accounts={accounts.data.filter((a) => a.role === 'FAMILY')}
-        detail={relation}
+        seniorName={seniorName}
+        onNavigateToSenior={onNavigateToSenior}
+        onChanged={accounts.reload}
       />
     </>
   )
@@ -270,12 +392,19 @@ function AccountList({
   title,
   accounts,
   detail,
+  seniorName,
+  onNavigateToSenior,
+  onChanged,
 }: {
   title: string
   accounts: Account[]
   detail?: (account: Account) => string
+  seniorName?: (seniorId: string) => string
+  onNavigateToSenior?: (seniorId: string) => void
+  onChanged: () => void
 }) {
   const [resetting, setResetting] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
 
   return (
     <section className="card">
@@ -285,21 +414,66 @@ function AccountList({
       ) : (
         <ul className="meals">
           {accounts.map((a) => (
-            <li key={a.id}>
-              <span>
-                <strong>{a.displayName}</strong>
-                <em>
-                  {a.email}
-                  {detail?.(a) && ` · ${detail(a)}`}
-                </em>{' '}
-                {resetting === a.id ? (
-                  <ResetPasswordForm account={a} onDone={() => setResetting(null)} />
+            <li className="account-entry" key={a.id}>
+              <div className="account-entry__content">
+                {editing === a.id ? (
+                  <FamilyAccountForm
+                    account={a}
+                    onSaved={() => {
+                      setEditing(null)
+                      onChanged()
+                    }}
+                    onCancel={() => setEditing(null)}
+                  />
                 ) : (
-                  <button type="button" className="linkish" onClick={() => setResetting(a.id)}>
-                    Wachtwoord resetten
-                  </button>
+                  <>
+                    <strong>{a.displayName}</strong>
+                    {detail ? (
+                      <>
+                        <span className="account-entry__detail">{detail(a)}</span>
+                        {a.phoneNumber && <span className="account-entry__phone">{a.phoneNumber}</span>}
+                        <em>{a.email}</em>
+                      </>
+                    ) : seniorName && onNavigateToSenior ? (
+                      <>
+                        <span className="account-entry__detail">
+                          {a.links.map((link, index) => (
+                            <span key={link.seniorId}>
+                              {index > 0 && ', '}
+                              {link.relationLabel ?? 'familie'} van{' '}
+                              <button
+                                type="button"
+                                className="account-senior-link"
+                                onClick={() => onNavigateToSenior(link.seniorId)}
+                              >
+                                {seniorName(link.seniorId)}
+                              </button>
+                            </span>
+                          ))}
+                        </span>
+                        {a.phoneNumber && <span className="account-entry__phone">{a.phoneNumber}</span>}
+                        <em>{a.email}</em>
+                      </>
+                    ) : (
+                      <em>{a.email}</em>
+                    )}
+                    {resetting === a.id ? (
+                      <ResetPasswordForm account={a} onDone={() => setResetting(null)} />
+                    ) : (
+                      <button type="button" className="linkish" onClick={() => setResetting(a.id)}>
+                        Wachtwoord resetten
+                      </button>
+                    )}
+                  </>
                 )}
-              </span>
+              </div>
+              {a.role === 'FAMILY' && editing !== a.id && (
+                <EditActionButton
+                  label="Gegevens bewerken"
+                  className="account-edit-button"
+                  onClick={() => setEditing(a.id)}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -348,10 +522,100 @@ function ResetPasswordForm({ account, onDone }: { account: Account; onDone: () =
   )
 }
 
+function FamilyAccountForm({
+  account,
+  onSaved,
+  onCancel,
+}: {
+  account: Account
+  onSaved: () => void
+  onCancel: () => void
+}) {
+  const seniors = useAdminData<Senior[]>('/api/admin/seniors')
+  const [email, setEmail] = useState(account.email)
+  const [displayName, setDisplayName] = useState(account.displayName)
+  const [phoneNumber, setPhoneNumber] = useState(account.phoneNumber ?? '')
+  const [seniorId, setSeniorId] = useState(account.links[0]?.seniorId ?? '')
+  const [relationLabel, setRelationLabel] = useState(account.links[0]?.relationLabel ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    putJson(`/api/admin/accounts/${account.id}`, {
+      email,
+      displayName,
+      phoneNumber: phoneNumber.trim() || null,
+      seniorId,
+      relationLabel: relationLabel.trim() || null,
+    })
+      .then(onSaved)
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <form className="family-account-edit-form" onSubmit={submit}>
+      <label>
+        Naam
+        <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
+      </label>
+      <label>
+        E-mailadres
+        <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </label>
+      <label>
+        Telefoonnummer <span className="optional">— optioneel</span>
+        <input
+          type="tel"
+          autoComplete="tel"
+          value={phoneNumber}
+          onChange={(e) => setPhoneNumber(e.target.value)}
+        />
+      </label>
+      <label>
+        Senior
+        <select value={seniorId} onChange={(e) => setSeniorId(e.target.value)} required>
+          <option value="">— kies —</option>
+          {seniors.data?.map((senior) => (
+            <option key={senior.id} value={senior.id}>
+              {senior.fullName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Relatie <span className="optional">— optioneel</span>
+        <input value={relationLabel} onChange={(e) => setRelationLabel(e.target.value)} />
+      </label>
+      {error && <p className="error">{error}</p>}
+      {seniors.error && <p className="error">{seniors.error}</p>}
+      <div className="senior-form-actions">
+        <button className="btn" type="submit" disabled={busy || !seniors.data}>
+          Opslaan
+        </button>
+        <button className="linkish" type="button" onClick={onCancel}>
+          Annuleren
+        </button>
+      </div>
+    </form>
+  )
+}
+
 /** Hands out an account with a starting password; its owner changes it after logging in. */
 function AccountForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
-  const empty = { email: '', displayName: '', role: 'FAMILY' as Role, password: '', seniorId: '', relationLabel: '' }
+  const empty = {
+    email: '',
+    displayName: '',
+    phoneNumber: '',
+    role: 'FAMILY' as Role,
+    password: '',
+    seniorId: '',
+    relationLabel: '',
+  }
   const [form, setForm] = useState(empty)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<string | null>(null)
@@ -385,6 +649,12 @@ function AccountForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () 
         Naam
         <input value={form.displayName} onChange={set('displayName')} required />
       </label>
+      {family && (
+        <label>
+          Telefoonnummer <span className="optional">— optioneel</span>
+          <input type="tel" autoComplete="tel" value={form.phoneNumber} onChange={set('phoneNumber')} />
+        </label>
+      )}
       <label>
         Rol
         <select value={form.role} onChange={set('role')}>
@@ -439,24 +709,78 @@ function SeniorForm({
 }) {
   const [preferredName, setPreferredName] = useState(senior?.preferredName ?? '')
   const [fullName, setFullName] = useState(senior?.fullName ?? '')
+  const [address, setAddress] = useState({
+    street: senior?.address?.street ?? '',
+    houseNumber: senior?.address?.houseNumber ?? '',
+    box: senior?.address?.box ?? '',
+    postalCode: senior?.address?.postalCode ?? '',
+    municipality: senior?.address?.municipality ?? '',
+  })
+  const [picture, setPicture] = useState(senior?.picture ?? null)
+  const [pictureError, setPictureError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [readingPicture, setReadingPicture] = useState(false)
+  const pictureFileInput = useRef<HTMLInputElement>(null)
+  const pictureCameraInput = useRef<HTMLInputElement>(null)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
     setError(null)
-    const body = { preferredName, fullName }
+    const hasAddress = Object.values(address).some((value) => value.trim())
+    const body = {
+      preferredName,
+      fullName,
+      picture,
+      address: hasAddress
+        ? Object.fromEntries(
+            Object.entries(address).map(([field, value]) => [field, value.trim() || null]),
+          )
+        : null,
+    }
     ;(senior ? putJson(`/api/admin/seniors/${senior.id}`, body) : postJson('/api/admin/seniors', body))
       .then(() => {
         if (!senior) {
           setPreferredName('')
           setFullName('')
+          setPicture(null)
+          setAddress({ street: '', houseNumber: '', box: '', postalCode: '', municipality: '' })
         }
         onSaved()
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false))
+  }
+
+  const readPicture = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setPictureError(null)
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPictureError('Kies een JPEG-, PNG- of WebP-afbeelding.')
+      event.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPictureError('De foto mag maximaal 5 MB groot zijn.')
+      event.target.value = ''
+      return
+    }
+    setReadingPicture(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPicture(reader.result)
+      else setPictureError('De foto kon niet worden gelezen.')
+      setReadingPicture(false)
+      event.target.value = ''
+    }
+    reader.onerror = () => {
+      setPictureError('De foto kon niet worden gelezen.')
+      setReadingPicture(false)
+      event.target.value = ''
+    }
+    reader.readAsDataURL(file)
   }
 
   return (
@@ -469,9 +793,112 @@ function SeniorForm({
         Volledige naam
         <input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
       </label>
+      <fieldset className="senior-address-fields">
+        <legend>Adres <span className="optional">— optioneel</span></legend>
+        <label>
+          Straat
+          <input
+            autoComplete="address-line1"
+            value={address.street}
+            onChange={(e) => setAddress({ ...address, street: e.target.value })}
+          />
+        </label>
+        <label>
+          Nummer
+          <input
+            autoComplete="address-line2"
+            value={address.houseNumber}
+            onChange={(e) => setAddress({ ...address, houseNumber: e.target.value })}
+          />
+        </label>
+        <label>
+          Bus <span className="optional">— optioneel</span>
+          <input
+            value={address.box}
+            onChange={(e) => setAddress({ ...address, box: e.target.value })}
+          />
+        </label>
+        <label>
+          Postcode
+          <input
+            autoComplete="postal-code"
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            title="Een Belgische postcode bestaat uit vier cijfers."
+            maxLength={4}
+            value={address.postalCode}
+            onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
+          />
+        </label>
+        <label>
+          Gemeente
+          <input
+            autoComplete="address-level2"
+            value={address.municipality}
+            onChange={(e) => setAddress({ ...address, municipality: e.target.value })}
+          />
+        </label>
+      </fieldset>
+      <label>
+        Profielfoto <span className="optional">— optioneel, JPEG/PNG/WebP (max. 5 MB)</span>
+        <span className="picture-actions">
+          <button
+            className="linkish"
+            type="button"
+            disabled={readingPicture}
+            onClick={() => pictureFileInput.current?.click()}
+          >
+            Kies foto
+          </button>
+          <button
+            className="linkish"
+            type="button"
+            disabled={readingPicture}
+            onClick={() => pictureCameraInput.current?.click()}
+          >
+            Neem foto
+          </button>
+        </span>
+        <input
+          ref={pictureFileInput}
+          className="picture-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={readPicture}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+        <input
+          ref={pictureCameraInput}
+          className="picture-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          onChange={readPicture}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+      </label>
+      {pictureError && <p className="error">{pictureError}</p>}
+      {picture && (
+        <div className="senior-picture-preview">
+          <img src={picture} alt="Voorbeeld van de profielfoto" />
+          <button
+            className="linkish"
+            type="button"
+            onClick={() => {
+              setPicture(null)
+              if (pictureFileInput.current) pictureFileInput.current.value = ''
+              if (pictureCameraInput.current) pictureCameraInput.current.value = ''
+            }}
+          >
+            Foto verwijderen
+          </button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="senior-form-actions">
-        <button className="btn" type="submit" disabled={busy}>
+        <button className="btn" type="submit" disabled={busy || readingPicture}>
           {senior ? 'Opslaan' : 'Senior toevoegen'}
         </button>
         {onCancel && (
@@ -495,6 +922,7 @@ function VisitList({
   editing,
   onEditingChange,
   onChanged,
+  upcomingAction,
   showVisitor = false,
 }: {
   visits: AdminVisit[]
@@ -503,6 +931,7 @@ function VisitList({
   editing: AdminVisit | null
   onEditingChange: (visit: AdminVisit | null) => void
   onChanged: () => void
+  upcomingAction?: React.ReactNode
   /** Show which admin did each visit — for overviews that mix visits of several admins. */
   showVisitor?: boolean
 }) {
@@ -543,7 +972,10 @@ function VisitList({
   return (
     <>
       <section className="card">
-        <p className="eyebrow">Komende bezoeken</p>
+        <div className="visit-section-heading">
+          <p className="eyebrow">Komende bezoeken</p>
+          {upcomingAction}
+        </div>
         {upcoming.length === 0 ? (
           <p>Geen bezoeken gepland.</p>
         ) : (

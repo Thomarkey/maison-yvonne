@@ -6,8 +6,16 @@ export type MealSlot = 'FIRST' | 'SECOND' | 'LAST'
 
 export type Meal = { slot: MealSlot; label: string; dishName: string; storageInfo: string }
 
+export type SeniorAddress = {
+  street: string | null
+  houseNumber: string | null
+  box: string | null
+  postalCode: string | null
+  municipality: string | null
+}
+
 export type FamilyUpdate = {
-  senior: { id: string; preferredName: string }
+  senior: { id: string; preferredName: string; picture: string | null }
   relationLabel: string | null
   lastVisit: {
     visitedAt: string
@@ -57,12 +65,19 @@ export async function getJson<T>(url: string): Promise<T> {
   return response.json()
 }
 
-export type Senior = { id: string; preferredName: string; fullName: string }
+export type Senior = {
+  id: string
+  preferredName: string
+  fullName: string
+  picture: string | null
+  address: SeniorAddress | null
+}
 
 export type Account = {
   id: string
   email: string
   displayName: string
+  phoneNumber: string | null
   role: Role
   links: { seniorId: string; relationLabel: string | null }[]
 }

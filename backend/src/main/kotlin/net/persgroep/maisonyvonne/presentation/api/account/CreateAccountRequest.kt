@@ -13,6 +13,7 @@ data class CreateAccountRequest(
     /** Family accounts only: the senior they may follow. */
     val seniorId: UUID?,
     val relationLabel: String?,
+    val phoneNumber: String? = null,
 ) {
     fun toCreateAccountCommand() = CreateAccountCommand(
         email = email.trim(),
@@ -20,5 +21,6 @@ data class CreateAccountRequest(
         role = role,
         password = password,
         link = seniorId?.let { FamilyLink(it, relationLabel?.trim()?.ifBlank { null }) },
+        phoneNumber = phoneNumber?.trim()?.ifBlank { null },
     )
 }

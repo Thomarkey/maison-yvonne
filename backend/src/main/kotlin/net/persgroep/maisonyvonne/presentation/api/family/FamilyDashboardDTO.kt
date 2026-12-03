@@ -1,18 +1,23 @@
 package net.persgroep.maisonyvonne.presentation.api.family
 
 import net.persgroep.maisonyvonne.application.readmodel.family.FamilyDashboardEntry
-import net.persgroep.maisonyvonne.presentation.api.senior.SeniorDTO
 
 data class FamilyDashboardDTO(
-    val senior: SeniorDTO,
+    val senior: FamilySeniorDTO,
     val relationLabel: String?,
     val lastVisit: FamilyVisitDTO?,
 ) {
     companion object {
         fun from(update: FamilyDashboardEntry) = FamilyDashboardDTO(
-            senior = SeniorDTO.from(update.senior),
+            senior = FamilySeniorDTO(
+                id = update.senior.id,
+                preferredName = update.senior.preferredName,
+                picture = update.senior.picture,
+            ),
             relationLabel = update.relationLabel,
             lastVisit = update.latestVisit?.let { FamilyVisitDTO.from(it) },
         )
     }
 }
+
+data class FamilySeniorDTO(val id: java.util.UUID, val preferredName: String, val picture: String?)

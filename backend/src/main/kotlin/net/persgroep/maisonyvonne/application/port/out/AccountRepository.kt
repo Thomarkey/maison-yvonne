@@ -15,5 +15,7 @@ interface AccountRepository {
 
     fun create(account: Account)
 
+    fun update(account: Account)
+
     fun updatePasswordHash(id: UUID, passwordHash: String)
 }

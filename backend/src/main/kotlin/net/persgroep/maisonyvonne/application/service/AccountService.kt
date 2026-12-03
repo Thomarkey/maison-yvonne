@@ -3,6 +3,7 @@ package net.persgroep.maisonyvonne.application.service
 import net.persgroep.maisonyvonne.application.command.ChangePasswordCommand
 import net.persgroep.maisonyvonne.application.command.CreateAccountCommand
 import net.persgroep.maisonyvonne.application.command.ResetPasswordCommand
+import net.persgroep.maisonyvonne.application.command.UpdateFamilyAccountCommand
 import net.persgroep.maisonyvonne.application.domain.account.Account
 import net.persgroep.maisonyvonne.application.domain.account.UserRole
 import net.persgroep.maisonyvonne.application.port.out.AccountRepository
@@ -34,7 +35,27 @@ class AccountService(
             role = command.role,
             displayName = command.displayName,
             links = listOfNotNull(link),
+            phoneNumber = command.phoneNumber?.trim()?.takeIf(String::isNotEmpty),
         ).also { accounts.create(it) }
+    }
+
+    fun updateFamily(command: UpdateFamilyAccountCommand): Account {
+        val existing = accounts.find(command.accountId) ?: throw NoSuchElementException("unknown account ${command.accountId}")
+        require(existing.role == UserRole.FAMILY) { "only family accounts can be edited here" }
+        require(command.email.isNotBlank() && command.displayName.isNotBlank()) { "E-mailadres en naam zijn verplicht." }
+        val email = command.email.trim().lowercase()
+        val emailOwner = accounts.findByEmail(email)
+        require(emailOwner == null || emailOwner.id == existing.id) { "Er bestaat al een account met dit e-mailadres." }
+        requireNotNull(seniors.find(command.link.seniorId)) { "unknown senior ${command.link.seniorId}" }
+
+        val updatedLink = command.link.copy(relationLabel = command.link.relationLabel?.trim()?.ifBlank { null })
+        val remainingLinks = existing.links.drop(1).filterNot { it.seniorId == updatedLink.seniorId }
+        return existing.copy(
+            email = email,
+            displayName = command.displayName.trim(),
+            phoneNumber = command.phoneNumber?.trim()?.takeIf(String::isNotEmpty),
+            links = listOf(updatedLink) + remainingLinks,
+        ).also(accounts::update)
     }
 
     fun changePassword(command: ChangePasswordCommand) {

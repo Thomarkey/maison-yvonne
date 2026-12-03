@@ -5,6 +5,7 @@ import net.persgroep.maisonyvonne.application.domain.account.FamilyLink
 import net.persgroep.maisonyvonne.application.domain.visit.Meal
 import net.persgroep.maisonyvonne.application.domain.visit.MealSlot
 import net.persgroep.maisonyvonne.application.domain.senior.Senior
+import net.persgroep.maisonyvonne.application.domain.senior.SeniorAddress
 import net.persgroep.maisonyvonne.application.domain.account.UserRole
 import net.persgroep.maisonyvonne.application.domain.visit.Visit
 import net.persgroep.maisonyvonne.application.domain.visit.YvonneCheck
@@ -23,6 +24,7 @@ data class AccountDocument(
     val displayName: String,
     /** Which seniors this account may read. Empty for admins, who see everyone. */
     val links: List<FamilyLinkDocument> = emptyList(),
+    val phoneNumber: String? = null,
 ) {
     fun toDomain() = Account(
         id = UUID.fromString(id),
@@ -31,6 +33,7 @@ data class AccountDocument(
         role = UserRole.valueOf(role),
         displayName = displayName,
         links = links.map { it.toDomain() },
+        phoneNumber = phoneNumber,
     )
 
     companion object {
@@ -41,6 +44,7 @@ data class AccountDocument(
             role = account.role.name,
             displayName = account.displayName,
             links = account.links.map { FamilyLinkDocument.from(it) },
+            phoneNumber = account.phoneNumber,
         )
     }
 }
@@ -58,11 +62,15 @@ data class SeniorDocument(
     @Id val id: String,
     val preferredName: String,
     val fullName: String,
+    val picture: String? = null,
+    val address: SeniorAddress? = null,
 ) {
     fun toDomain() = Senior(
         id = UUID.fromString(id),
         preferredName = preferredName,
         fullName = fullName,
+        picture = picture,
+        address = address,
     )
 
     companion object {
@@ -70,6 +78,8 @@ data class SeniorDocument(
             id = senior.id.toString(),
             preferredName = senior.preferredName,
             fullName = senior.fullName,
+            picture = senior.picture,
+            address = senior.address,
         )
     }
 }

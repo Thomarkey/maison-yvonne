@@ -4,6 +4,7 @@ import net.persgroep.maisonyvonne.application.service.AccountService
 import net.persgroep.maisonyvonne.presentation.api.account.AccountDTO
 import net.persgroep.maisonyvonne.presentation.api.account.CreateAccountRequest
 import net.persgroep.maisonyvonne.presentation.api.account.ResetPasswordRequest
+import net.persgroep.maisonyvonne.presentation.api.account.UpdateFamilyAccountRequest
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -25,6 +26,10 @@ class AdminAccountController(private val accounts: AccountService) {
     @PostMapping
     fun create(@RequestBody request: CreateAccountRequest) =
         AccountDTO.from(accounts.create(request.toCreateAccountCommand()))
+
+    @PutMapping("/{id}")
+    fun updateFamily(@PathVariable id: UUID, @RequestBody request: UpdateFamilyAccountRequest) =
+        AccountDTO.from(accounts.updateFamily(request.toCommand(id)))
 
     @PutMapping("/{id}/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)

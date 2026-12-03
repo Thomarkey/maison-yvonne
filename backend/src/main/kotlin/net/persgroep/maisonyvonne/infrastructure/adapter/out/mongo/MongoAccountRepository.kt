@@ -31,6 +31,10 @@ class MongoAccountRepository(private val mongo: MongoTemplate) : AccountReposito
         mongo.insert(AccountDocument.from(account))
     }
 
+    override fun update(account: Account) {
+        mongo.save(AccountDocument.from(account))
+    }
+
     /** Only touches the hash, so the embedded family links stay as they are. */
     override fun updatePasswordHash(id: UUID, passwordHash: String) {
         mongo.updateFirst(

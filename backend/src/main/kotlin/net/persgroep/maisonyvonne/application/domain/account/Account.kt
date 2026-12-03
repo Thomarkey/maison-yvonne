@@ -10,4 +10,5 @@ data class Account(
     val displayName: String,
     /** Which seniors this account may read. Empty for admins, who see everyone. */
     val links: List<FamilyLink> = emptyList(),
+    val phoneNumber: String? = null,
 )

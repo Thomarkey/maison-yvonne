@@ -170,14 +170,23 @@ class PilotFlowTest(
         val louis = account(role = UserRole.ADMIN, displayName = "Louis")
         val yasminaSession = login(yasmina.email)
         val louisSession = login(louis.email)
+        val seniorPicture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII="
 
         val created = mockMvc.post().uri("/api/admin/seniors")
             .cookie(yasminaSession)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"preferredName": "Jos", "fullName": "Jos Peeters"}""")
+            .content(
+                """{"preferredName":"Jos","fullName":"Jos Peeters","picture":"$seniorPicture","address":{"street":"Kerkstraat","houseNumber":"12","box":"2","postalCode":"2000","municipality":"Antwerpen"}}""",
+            )
             .exchange()
         assertThat(created).hasStatusOk()
+            .bodyJson()
+            .extractingPath("$.picture")
+            .isEqualTo(seniorPicture)
+        assertThat(created.response.contentAsString)
+            .contains("\"street\":\"Kerkstraat\"")
+            .contains("\"postalCode\":\"2000\"")
         val seniorId = UUID.fromString(JsonPath.read(created.response.contentAsString, "$.id"))
 
         assertThat(
@@ -185,8 +194,14 @@ class PilotFlowTest(
                 .cookie(louisSession)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"preferredName": "Jozef", "fullName": "Jozef Peeters"}"""),
-        ).hasStatusOk().bodyJson().extractingPath("$.preferredName").isEqualTo("Jozef")
+                .content(
+                    """{"preferredName":"Jozef","fullName":"Jozef Peeters","picture":"$seniorPicture","address":{"street":"Kerkstraat","houseNumber":"12","box":"2","postalCode":"2000","municipality":"Antwerpen"}}""",
+                ),
+        ).hasStatusOk().bodyJson().apply {
+            extractingPath("$.preferredName").isEqualTo("Jozef")
+            extractingPath("$.picture").isEqualTo(seniorPicture)
+            extractingPath("$.address.municipality").isEqualTo("Antwerpen")
+        }
 
         // no preferred name: the first name from the full name stands in
         assertThat(
@@ -202,6 +217,13 @@ class PilotFlowTest(
             displayName = "An",
             links = listOf(FamilyLink(seniorId, "dochter")),
         )
+        assertThat(mockMvc.get().uri("/api/family/dashboard").cookie(login(daughter.email)))
+            .hasStatusOk()
+            .bodyJson()
+            .extractingPath("$[0].senior.picture")
+            .isEqualTo(seniorPicture)
+        assertThat(mockMvc.get().uri("/api/family/dashboard").cookie(login(daughter.email)).exchange().response.contentAsString)
+            .doesNotContain("Kerkstraat")
         val visitedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS)
         val picture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII="
         fun visitBody(familyMessage: String, picture: String? = null) = """
@@ -278,6 +300,7 @@ class PilotFlowTest(
     fun `admin creates a family account and its owner changes the password`() {
         val admin = account(role = UserRole.ADMIN, displayName = "Yasmina")
         val louisa = senior(preferredName = "Louisa-${UUID.randomUUID()}")
+        val secondSenior = senior(preferredName = "Senior-${UUID.randomUUID()}")
         val email = "${UUID.randomUUID()}@example.com"
         val givenPassword = "given-${UUID.randomUUID()}"
         val ownPassword = "own-${UUID.randomUUID()}"
@@ -294,7 +317,8 @@ class PilotFlowTest(
                   "role": "FAMILY",
                   "password": "$givenPassword",
                   "seniorId": "${louisa.id}",
-                  "relationLabel": "dochter"
+                  "relationLabel": "dochter",
+                  "phoneNumber": "+32 470 12 34 56"
                 }
                 """.trimIndent(),
             )
@@ -334,6 +358,36 @@ class PilotFlowTest(
         val accountId = JsonPath.read<List<String>>(listed.response.contentAsString, "$[?(@.email == '$email')].id").single()
         assertThat(JsonPath.read<List<String>>(listed.response.contentAsString, "$[?(@.email == '$email')].links[0].seniorId"))
             .containsExactly(louisa.id.toString())
+        assertThat(JsonPath.read<List<String>>(listed.response.contentAsString, "$[?(@.email == '$email')].phoneNumber"))
+            .containsExactly("+32 470 12 34 56")
+
+        val storedAccount = checkNotNull(mongo.findById(accountId, AccountDocument::class.java))
+        mongo.save(
+            AccountDocument.from(
+                storedAccount.toDomain().copy(
+                    links = listOf(
+                        FamilyLink(louisa.id, "dochter"),
+                        FamilyLink(secondSenior.id, "zoon"),
+                    ),
+                ),
+            ),
+        )
+
+        val updated = mockMvc.put().uri("/api/admin/accounts/$accountId")
+            .cookie(adminSession)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                """{"email":"$email","displayName":"Sophie Updated","phoneNumber":"+32 471 22 33 44","seniorId":"${secondSenior.id}","relationLabel":"dochter"}""",
+            )
+            .exchange()
+        assertThat(updated).hasStatusOk().bodyJson().apply {
+            extractingPath("$.displayName").isEqualTo("Sophie Updated")
+            extractingPath("$.phoneNumber").isEqualTo("+32 471 22 33 44")
+        }
+        assertThat(JsonPath.read<List<String>>(updated.response.contentAsString, "$.links[*].seniorId"))
+            .containsExactly(secondSenior.id.toString(), louisa.id.toString())
+
         val resetPassword = "reset-${UUID.randomUUID()}"
         assertThat(
             mockMvc.put().uri("/api/admin/accounts/$accountId/password")

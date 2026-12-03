@@ -10,6 +10,7 @@ data class AccountDTO(
     val displayName: String,
     val role: UserRole,
     val links: List<FamilyLinkDTO>,
+    val phoneNumber: String?,
 ) {
     companion object {
         fun from(account: Account) = AccountDTO(
@@ -18,6 +19,7 @@ data class AccountDTO(
             displayName = account.displayName,
             role = account.role,
             links = account.links.map { FamilyLinkDTO.from(it) },
+            phoneNumber = account.phoneNumber,
         )
     }
 }
