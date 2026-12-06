@@ -1097,6 +1097,43 @@ button.sidebar-link:hover {
   margin-bottom: 1.25rem;
 }
 
+.app .search-box {
+  position: relative;
+  width: min(100%, 30rem);
+  margin: 0 0 1.25rem;
+}
+
+.search-box svg {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  transform: translateY(-50%);
+  stroke: #778079;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.app .search-box input {
+  width: 100%;
+  min-height: 2.8rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem 0.7rem 2.65rem;
+  border-color: #e1e6df;
+  border-radius: 0.7rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(38, 58, 49, 0.035);
+}
+
+.search-empty-state {
+  padding: 1.5rem;
+  border: 1px dashed #dfe4dd;
+  border-radius: 0.85rem;
+  color: #778079;
+  text-align: center;
+}
+
 .app .btn {
   min-height: 2.65rem;
   border-radius: 0.6rem;

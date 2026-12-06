@@ -19,6 +19,10 @@ const dateFormat = new Intl.DateTimeFormat('nl-BE', {
   minute: '2-digit',
 })
 
+function matchesSearch(searchTerm: string, ...values: Array<string | null | undefined>) {
+  return !searchTerm || values.some((value) => value?.toLocaleLowerCase('nl-BE').includes(searchTerm))
+}
+
 export function AdminArea({
   tab,
   viewKey,
@@ -135,6 +139,7 @@ function SeniorsOverview({
   const [newVisitSeniorId, setNewVisitSeniorId] = useState<string | null>(null)
   const [openSeniorPanel, setOpenSeniorPanel] = useState<{ seniorId: string; panel: 'family' | 'visits' } | null>(null)
   const [newSeniorKey, setNewSeniorKey] = useState(0)
+  const [search, setSearch] = useState('')
   const newSeniorDetails = useRef<HTMLDetailsElement>(null)
   const seniorCards = useRef(new Map<string, HTMLDetailsElement>())
 
@@ -152,6 +157,14 @@ function SeniorsOverview({
   if (!visits.data || !seniors.data || !accounts.data) return null
 
   const allAccounts = accounts.data
+  const searchTerm = search.trim().toLocaleLowerCase('nl-BE')
+  const filteredSeniors = seniors.data.filter((senior) =>
+    matchesSearch(
+      searchTerm,
+      senior.preferredName,
+      senior.fullName,
+    ),
+  )
   const editable = new Set(mine.data?.map((v) => v.id))
   const changed = () => {
     visits.reload()
@@ -176,7 +189,17 @@ function SeniorsOverview({
           />
         </details>
       </div>
-      {seniors.data.map((senior) => {
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        label="Zoek seniors"
+        placeholder="Zoek op naam..."
+      />
+      {filteredSeniors.length === 0 ? (
+        <p className="search-empty-state">
+          {searchTerm ? 'Geen seniors gevonden.' : 'Nog geen seniors.'}
+        </p>
+      ) : filteredSeniors.map((senior) => {
         const theirs = visits.data?.filter((v) => v.seniorId === senior.id) ?? []
         const family = allAccounts.filter(
           (account) => account.role === 'FAMILY' && account.links.some((link) => link.seniorId === senior.id),
@@ -347,12 +370,15 @@ function AccountsOverview({ onNavigateToSenior }: { onNavigateToSenior: (seniorI
   const accounts = useAdminData<Account[]>('/api/admin/accounts')
   const seniors = useAdminData<Senior[]>('/api/admin/seniors')
   const [newAccountKey, setNewAccountKey] = useState(0)
+  const [search, setSearch] = useState('')
   const newAccountDetails = useRef<HTMLDetailsElement>(null)
 
   if (accounts.error) return <p className="error">{accounts.error}</p>
   if (!accounts.data) return null
 
   const seniorName = (id: string) => seniors.data?.find((s) => s.id === id)?.fullName ?? '—'
+  const searchTerm = search.trim().toLocaleLowerCase('nl-BE')
+  const filteredAccounts = accounts.data.filter((account) => matchesSearch(searchTerm, account.displayName))
 
   return (
     <>
@@ -372,14 +398,22 @@ function AccountsOverview({ onNavigateToSenior }: { onNavigateToSenior: (seniorI
           />
         </details>
       </div>
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        label="Zoek accounts"
+        placeholder="Zoek op naam..."
+      />
       <AccountList
         title="Admins"
-        accounts={accounts.data.filter((a) => a.role === 'ADMIN')}
+        accounts={filteredAccounts.filter((a) => a.role === 'ADMIN')}
+        searchActive={Boolean(searchTerm)}
         onChanged={accounts.reload}
       />
       <AccountList
         title="Familie"
-        accounts={accounts.data.filter((a) => a.role === 'FAMILY')}
+        accounts={filteredAccounts.filter((a) => a.role === 'FAMILY')}
+        searchActive={Boolean(searchTerm)}
         seniorName={seniorName}
         onNavigateToSenior={onNavigateToSenior}
         onChanged={accounts.reload}
@@ -395,6 +429,7 @@ function AccountList({
   seniorName,
   onNavigateToSenior,
   onChanged,
+  searchActive,
 }: {
   title: string
   accounts: Account[]
@@ -402,6 +437,7 @@ function AccountList({
   seniorName?: (seniorId: string) => string
   onNavigateToSenior?: (seniorId: string) => void
   onChanged: () => void
+  searchActive: boolean
 }) {
   const [resetting, setResetting] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
@@ -410,7 +446,7 @@ function AccountList({
     <section className="card">
       <p className="eyebrow">{title}</p>
       {accounts.length === 0 ? (
-        <p>Nog geen accounts.</p>
+        <p>{searchActive ? `Geen ${title.toLocaleLowerCase('nl-BE')} gevonden.` : 'Nog geen accounts.'}</p>
       ) : (
         <ul className="meals">
           {accounts.map((a) => (
@@ -479,6 +515,34 @@ function AccountList({
         </ul>
       )}
     </section>
+  )
+}
+
+function SearchBox({
+  value,
+  onChange,
+  label,
+  placeholder,
+}: {
+  value: string
+  onChange: (value: string) => void
+  label: string
+  placeholder: string
+}) {
+  return (
+    <label className="search-box">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+        <circle cx="10.8" cy="10.8" r="6.8" />
+        <path d="m16 16 4.2 4.2" />
+      </svg>
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
   )
 }
 
