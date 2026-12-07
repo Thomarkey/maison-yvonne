@@ -2,6 +2,7 @@ package net.persgroep.maisonyvonne.infrastructure.adapter.out.mongo
 
 import net.persgroep.maisonyvonne.application.domain.visit.Visit
 import net.persgroep.maisonyvonne.application.port.out.FamilyDashboardRepository
+import net.persgroep.maisonyvonne.application.readmodel.family.FamilyCalendarEntry
 import net.persgroep.maisonyvonne.application.readmodel.family.FamilyDashboardEntry
 import org.springframework.data.domain.Sort
 import org.springframework.data.mongodb.core.MongoTemplate
@@ -32,6 +33,23 @@ class MongoFamilyDashboardRepository(private val mongo: MongoTemplate) : FamilyD
                 )
             }
         }.sortedBy { it.senior.preferredName }
+    }
+
+    override fun calendarFor(userId: UUID): List<FamilyCalendarEntry> {
+        val links = mongo.findById(userId.toString(), AccountDocument::class.java)?.links.orEmpty()
+        if (links.isEmpty()) return emptyList()
+
+        val seniorIds = links.map { it.seniorId }.toSet()
+        val seniors = mongo.find(query(where("_id").`in`(seniorIds)), SeniorDocument::class.java)
+            .associateBy { it.id }
+        return mongo.find(
+            Query(where("seniorId").`in`(seniorIds).and("publishedAt").ne(null))
+                .with(Sort.by(Sort.Direction.ASC, "scheduledAt")),
+            VisitDocument::class.java,
+        ).mapNotNull { document ->
+            val senior = seniors[document.seniorId] ?: return@mapNotNull null
+            FamilyCalendarEntry(senior.toDomain(), document.toFamilyVisit())
+        }
     }
 
     /**

@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { getJson, postJson, putJson, type Account, type AdminVisit, type Role, type Senior } from './api'
 import { VisitForm } from './VisitForm'
 import { EditActionButton } from './EditActionButton'
+import { CalendarView } from './CalendarView'
+import { VisitDetails } from './VisitDetails'
 
 export const ADMIN_TABS = [
   { key: 'mine', label: 'Mijn bezoeken' },
+  { key: 'calendar', label: 'Kalender' },
   { key: 'seniors', label: 'Seniors' },
   { key: 'accounts', label: 'Accounts' },
 ] as const
@@ -39,6 +42,7 @@ export function AdminArea({
   return (
     <div className="admin-content">
       {tab === 'mine' && <MyVisits key={viewKey} />}
+      {tab === 'calendar' && <CalendarView key={viewKey} role="ADMIN" />}
       {tab === 'seniors' && (
         <SeniorsOverview
           key={viewKey}
@@ -109,8 +113,10 @@ function MyVisits() {
         <VisitList
           visits={visits.data}
           seniorName={name}
+          seniorPicture={(seniorId) => seniors.data?.find((senior) => senior.id === seniorId)?.picture ?? null}
           editable={new Set(visits.data.map((v) => v.id))}
           editing={editingVisit}
+          compactCards
           onEditingChange={(visit) => {
             setEditingVisit(visit)
             if (visit) setNewVisitOpen(false)
@@ -326,8 +332,15 @@ function SeniorsOverview({
               <section className="senior-tab-panel" id={`senior-visits-${senior.id}`}>
                 <VisitList
                   visits={theirs}
+                  seniorName={(seniorId) =>
+                    seniors.data?.find((item) => item.id === seniorId)?.preferredName ?? '—'
+                  }
+                  seniorPicture={(seniorId) =>
+                    seniors.data?.find((item) => item.id === seniorId)?.picture ?? null
+                  }
                   editable={editable}
                   editing={editingVisit?.seniorId === senior.id ? editingVisit : null}
+                  compactCards
                   upcomingAction={
                     <details className="new-item senior-new-visit" open={newVisitSeniorId === senior.id}>
                       <summary
@@ -982,23 +995,29 @@ function SeniorForm({
 function VisitList({
   visits,
   seniorName,
+  seniorPicture,
   editable,
   editing,
   onEditingChange,
   onChanged,
   upcomingAction,
   showVisitor = false,
+  compactCards = false,
 }: {
   visits: AdminVisit[]
   seniorName?: (id: string) => string
+  seniorPicture?: (id: string) => string | null
   editable: Set<string>
   editing: AdminVisit | null
   onEditingChange: (visit: AdminVisit | null) => void
   onChanged: () => void
   upcomingAction?: React.ReactNode
+  compactCards?: boolean
   /** Show which admin did each visit — for overviews that mix visits of several admins. */
   showVisitor?: boolean
 }) {
+  const [openVisitId, setOpenVisitId] = useState<string | null>(null)
+
   if (editing) {
     return (
       <div className="card visit-edit-panel">
@@ -1028,10 +1047,112 @@ function VisitList({
 
   const editButton = (visit: AdminVisit) =>
     editable.has(visit.id) && (
-      <button type="button" className="linkish" onClick={() => onEditingChange(visit)}>
-        Bewerken
-      </button>
+      <EditActionButton label="Bewerken" onClick={() => onEditingChange(visit)} />
     )
+
+  if (compactCards) {
+    const upcomingVisits = visits
+      .filter((visit) => Date.parse(visit.scheduledAt) > now)
+      .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
+    const pastVisits = visits
+      .filter((visit) => Date.parse(visit.scheduledAt) <= now)
+      .sort((a, b) => Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt))
+    const latestPerSenior = visits.filter((visit, index) =>
+      visits.findIndex((other) => other.seniorId === visit.seniorId) === index,
+    )
+    const nextVisits = latestPerSenior
+      .filter((visit) => visit.nextVisitAt && Date.parse(visit.nextVisitAt) > now)
+      .sort((a, b) => Date.parse(a.nextVisitAt ?? '') - Date.parse(b.nextVisitAt ?? ''))
+
+    const visitCard = (visit: AdminVisit, plannedVisitAt?: string) => {
+      const cardId = plannedVisitAt ? `next-${visit.id}` : `visit-${visit.id}`
+      const isOpen = openVisitId === cardId
+      const picture = seniorPicture?.(visit.seniorId)
+      return (
+        <article className={`my-visit-card${isOpen ? ' is-open' : ''}`} key={cardId}>
+          <div className="my-visit-card-heading">
+            <button
+              type="button"
+              className="my-visit-card-summary"
+              aria-expanded={isOpen}
+              onClick={() => setOpenVisitId(isOpen ? null : cardId)}
+            >
+              {picture ? (
+                <img src={picture} alt="" />
+              ) : (
+                <span className="my-visit-avatar" aria-hidden="true">
+                  {(seniorName?.(visit.seniorId) ?? 'S').slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="my-visit-card-copy">
+                <strong>{seniorName?.(visit.seniorId) ?? '—'}</strong>
+                <span>{dateFormat.format(new Date(plannedVisitAt ?? visit.scheduledAt))}</span>
+                {plannedVisitAt ? (
+                  <span className="my-visit-status">Volgend bezoek</span>
+                ) : (
+                  <span className={`my-visit-status${visit.completed ? ' is-completed' : ' is-incomplete'}`}>
+                    {visit.completed ? 'Bezoek voltooid' : 'Nog niet voltooid'}
+                  </span>
+                )}
+              </span>
+              <span className="my-visit-chevron" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+            </button>
+            {editButton(visit)}
+          </div>
+          {isOpen && (
+            <VisitDetails
+              className="my-visit-details"
+              visit={{
+                id: visit.id,
+                seniorName: seniorName?.(visit.seniorId) ?? '—',
+                scheduledAt: visit.scheduledAt,
+                completed: visit.completed,
+                check: visit.check,
+                familyMessage: visit.familyMessage,
+                momentOfWeek: visit.momentOfWeek,
+                internalNote: visit.internalNote,
+                meals: visit.meals,
+                picture: visit.picture,
+                registeredBy: visit.registeredBy,
+              }}
+            />
+          )}
+        </article>
+      )
+    }
+
+    return (
+      <>
+        <section className="card">
+          <div className="visit-section-heading">
+            <p className="eyebrow">Komende bezoeken</p>
+            {upcomingAction}
+          </div>
+          {upcomingVisits.length === 0 ? (
+            <p>Geen bezoeken gepland.</p>
+          ) : (
+            <div className="my-visit-cards">{upcomingVisits.map((visit) => visitCard(visit))}</div>
+          )}
+        </section>
+        {nextVisits.length > 0 && (
+          <section className="card">
+            <p className="eyebrow">Volgende bezoek</p>
+            <div className="my-visit-cards">
+              {nextVisits.map((visit) => visitCard(visit, visit.nextVisitAt ?? undefined))}
+            </div>
+          </section>
+        )}
+        <section className="card">
+          <p className="eyebrow">Vorige bezoeken</p>
+          {pastVisits.length === 0 ? (
+            <p>Nog geen bezoeken geregistreerd.</p>
+          ) : (
+            <div className="my-visit-cards">{pastVisits.map((visit) => visitCard(visit))}</div>
+          )}
+        </section>
+      </>
+    )
+  }
 
   return (
     <>

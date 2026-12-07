@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { currentSession, login, logout, postJson, type Session } from './api'
 import { AdminArea, ADMIN_TABS, type AdminTab } from './AdminArea'
 import { FamilyDashboard } from './FamilyDashboard'
+import { CalendarView } from './CalendarView'
 import './app.css'
 
 const workspaceDate = new Intl.DateTimeFormat('nl-BE', {
@@ -16,6 +17,7 @@ export function AppShell() {
   const [changingPassword, setChangingPassword] = useState(false)
   const [adminTab, setAdminTab] = useState<AdminTab>('mine')
   const [adminTabView, setAdminTabView] = useState(0)
+  const [familyPage, setFamilyPage] = useState<'dashboard' | 'calendar'>('dashboard')
   const [seniorToOpen, setSeniorToOpen] = useState<string | null>(null)
   const profileMenu = useRef<HTMLDetailsElement>(null)
 
@@ -84,15 +86,21 @@ export function AppShell() {
                     }}
                   >
                     <span className={`sidebar-icon sidebar-icon--${tab.key}`} aria-hidden="true">
-                      {tab.key === 'mine' ? (
+                      {tab.key === 'calendar' ? (
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                           <rect x="3.5" y="5" width="17" height="16" rx="2.5" />
                           <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h2M14 13h2M8 17h2" />
                         </svg>
+                      ) : tab.key === 'mine' ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m3.5 10 8.5-7 8.5 7M5.5 8.5V20h13V8.5" />
+                          <path d="M10 20v-6h4v6" />
+                        </svg>
                       ) : tab.key === 'seniors' ? (
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 10a7 7 0 0 1 14 0v1.5a7 7 0 0 1-14 0V10Z" />
-                          <path d="M5 9c-1.6-.7-1.6-3.2.2-4 1-.4 2 .1 2.4 1M19 9c1.6-.7 1.6-3.2-.2-4-1-.4-2 .1-2.4 1M9 11h.01M15 11h.01M10 14c1.2.9 2.8.9 4 0M3.5 21c.8-3.1 3.8-5.2 8.5-5.2s7.7 2.1 8.5 5.2" />
+                          <path d="M5 9c-1.6-.7-1.6-3.2.2-4 1-.4 2 .1 2.4 1M19 9c1.6-.7 1.6-3.2-.2-4-1-.4-2 .1-2.4 1M9 11h.01M15 11h.01M10 14c1.2.9 2.8.9 4 0" />
+                          <path d="M5 24c.7-3.3 3.2-5.2 7-5.2s6.3 1.9 7 5.2" />
                         </svg>
                       ) : (
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -105,10 +113,31 @@ export function AppShell() {
                   </button>
                 ))
               ) : (
-                <span className="sidebar-link is-active" aria-current="page">
-                  <span className="sidebar-icon" aria-hidden="true">⌂</span>
-                  Familieoverzicht
-                </span>
+                <>
+                  <button
+                    className={`sidebar-link${familyPage === 'dashboard' ? ' is-active' : ''}`}
+                    type="button"
+                    aria-current={familyPage === 'dashboard' ? 'page' : undefined}
+                    onClick={() => setFamilyPage('dashboard')}
+                  >
+                    <span className="sidebar-icon" aria-hidden="true">⌂</span>
+                    Familieoverzicht
+                  </button>
+                  <button
+                    className={`sidebar-link${familyPage === 'calendar' ? ' is-active' : ''}`}
+                    type="button"
+                    aria-current={familyPage === 'calendar' ? 'page' : undefined}
+                    onClick={() => setFamilyPage('calendar')}
+                  >
+                    <span className="sidebar-icon sidebar-icon--calendar" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3.5" y="5" width="17" height="16" rx="2.5" />
+                        <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h2M14 13h2M8 17h2" />
+                      </svg>
+                    </span>
+                    Kalender
+                  </button>
+                </>
               )}
             </nav>
             <div className="sidebar-bottom">
@@ -173,7 +202,7 @@ export function AppShell() {
                   <h1>Wachtwoord wijzigen</h1>
                   <p>Beveilig je account met een nieuw wachtwoord.</p>
                 </div>
-              ) : session.role === 'FAMILY' ? (
+              ) : session.role === 'FAMILY' && familyPage === 'dashboard' ? (
                 <div className="page-heading">
                   <p className="workspace-kicker">FAMILIEPORTAAL</p>
                   <h1>Familieoverzicht</h1>
@@ -193,7 +222,10 @@ export function AppShell() {
                   onSeniorOpened={() => setSeniorToOpen(null)}
                 />
               )}
-              {session.role === 'FAMILY' && !changingPassword && <FamilyDashboard />}
+              {session.role === 'FAMILY' && !changingPassword && familyPage === 'dashboard' && <FamilyDashboard />}
+              {session.role === 'FAMILY' && !changingPassword && familyPage === 'calendar' && (
+                <CalendarView key="family-calendar" role="FAMILY" />
+              )}
             </div>
           </div>
         </div>

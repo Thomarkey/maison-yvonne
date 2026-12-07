@@ -1,6 +1,7 @@
 package net.persgroep.maisonyvonne.application.port.out
 
 import net.persgroep.maisonyvonne.application.readmodel.family.FamilyDashboardEntry
+import net.persgroep.maisonyvonne.application.readmodel.family.FamilyCalendarEntry
 import java.util.UUID
 
 interface FamilyDashboardRepository {
@@ -10,4 +11,7 @@ interface FamilyDashboardRepository {
      * not linked to, and unpublished visits are never returned.
      */
     fun dashboardFor(userId: UUID): List<FamilyDashboardEntry>
+
+    /** All published visits for seniors [userId] is linked to. */
+    fun calendarFor(userId: UUID): List<FamilyCalendarEntry>
 }

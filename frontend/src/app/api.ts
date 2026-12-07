@@ -29,6 +29,21 @@ export type FamilyUpdate = {
   } | null
 }
 
+export type FamilyCalendarVisit = {
+  id: string
+  senior: { id: string; preferredName: string; picture: string | null }
+  visit: {
+    visitedAt: string
+    completed: boolean
+    check: 'ALL_AS_USUAL' | 'ATTENTION'
+    familyMessage: string
+    momentOfWeek: string | null
+    meals: Meal[]
+    nextVisitAt: string | null
+    picture: string | null
+  }
+}
+
 export type AdminVisit = {
   id: string
   seniorId: string
